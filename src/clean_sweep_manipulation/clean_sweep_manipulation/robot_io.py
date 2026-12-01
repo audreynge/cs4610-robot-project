@@ -42,7 +42,7 @@ from trajectory_msgs.msg import JointTrajectoryPoint
 from clean_sweep_interfaces.msg import LitterObjectArray
 
 from clean_sweep_manipulation import config as C
-from clean_sweep_manipulation.stretch_control import StretchControl
+from clean_sweep_manipulation.stretch_control import RobotRunstopped, StretchControl
 
 
 class RosStretchIO:
@@ -190,6 +190,8 @@ class RosStretchIO:
             # A contact-threshold stop can end a lift move early; that's expected when lowering.
             self.log("warn", f"move {pose} ended with status {result.status}, "
                              f"error {result.result.error_code} {result.result.error_string}")
+            if "runstopped" in result.result.error_string:
+                raise RobotRunstopped("the robot is runstopped: release the runstop, then re-run")
             return False, "contact detected" in result.result.error_string
         return True, False
 

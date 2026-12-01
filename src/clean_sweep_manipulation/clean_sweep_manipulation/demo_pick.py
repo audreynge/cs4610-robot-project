@@ -26,6 +26,7 @@ import time
 
 from clean_sweep_manipulation import config as C
 from clean_sweep_manipulation.robot_io import _wait, make_robot
+from clean_sweep_manipulation.stretch_control import RobotRunstopped
 
 
 def _param(node, name, default):
@@ -140,6 +141,16 @@ def _approach_and_refine(robot, litter):
 
 def main():
     robot = make_robot("clean_sweep_demo_pick")
+    try:
+        _run(robot)
+    except RobotRunstopped as e:
+        raise SystemExit(str(e))
+    finally:
+        # Stop the spin thread now: from atexit it races Python's shutdown and prints a traceback.
+        robot.shutdown()
+
+
+def _run(robot):
     node = robot.node
     align = bool(_param(node, "align_base", True))
 

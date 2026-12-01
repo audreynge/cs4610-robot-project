@@ -21,6 +21,10 @@ from clean_sweep_manipulation import config as C
 from clean_sweep_manipulation import geometry as G
 
 
+class RobotRunstopped(Exception):
+    """The driver refuses every motion while the runstop is on; stop instead of retrying."""
+
+
 class StretchControl:
 
     # Result codes the state machine branches on.

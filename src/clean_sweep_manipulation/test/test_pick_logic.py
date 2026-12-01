@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from clean_sweep_manipulation import config as C  # noqa: E402
 from clean_sweep_manipulation import geometry as G  # noqa: E402
-from clean_sweep_manipulation.stretch_control import StretchControl  # noqa: E402
+from clean_sweep_manipulation.stretch_control import RobotRunstopped, StretchControl  # noqa: E402
 
 GRASP_Y0 = 0.25
 GRASP_Z_DROP = 0.20
@@ -430,3 +430,13 @@ def test_top_grasp_stops_above_the_object_to_recenter_before_going_down_around_i
     assert out["result"] == StretchControl.SUCCESS, out
     lowered = [c[1]["joint_lift"] - GRASP_Z_DROP for c in io.calls if c[0] == "move" and c[2]]
     assert lowered == pytest.approx([CAN_H + C.PRE_GRASP_CLEARANCE, CAN_GRASP_Z])
+
+
+def test_runstop_stops_the_pick_instead_of_retrying():
+    io = FakeIO(obj_base=CAN_GRASP)
+
+    def move(pose, efforts=None):
+        raise RobotRunstopped("runstopped")
+    io.move = move
+    with pytest.raises(RobotRunstopped):
+        StretchControl(io).pick_object_at(CAN_FLOOR, CAN_W, CAN_H)
