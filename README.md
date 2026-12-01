@@ -49,14 +49,15 @@ To add your subsystem (e.g. `--navigation`), see the comment at the top of [`run
 ### On the robot
 
 The robot runs ROS 2 natively, so it doesn't need Docker. On a Mac, use [`docker`](docker/README.md) instead.
-Once, after cloning: `pip install -r src/clean_sweep_perception/requirements.txt`. Start the head camera
-first; the RealSense launch must publish depth aligned to color. Then:
+Once, after cloning: `pip install -r src/clean_sweep_perception/requirements.txt`. `run.sh` starts the
+driver and the head camera (the RealSense launch must publish depth aligned to color). Then:
 
 ```bash
 ./run.sh --manipulation              # pick the nearest litter perception has confirmed
 ./run.sh --manipulation joints       # move each joint, step by step
 ./run.sh --manipulation calibrate    # measure the gripper values
 ./run.sh --manipulation pick -p x:=0.0 -p y:=-0.55 -p width:=0.066 -p height:=0.12   # pick at a known spot
+./run.sh --cameras                   # start driver, camera and perception, open rqt_image_view
 ```
 
 Each run builds the workspace and starts `stretch_driver` in position mode if it isn't running.

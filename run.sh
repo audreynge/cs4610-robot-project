@@ -5,6 +5,7 @@
 #   ./run.sh --test                  every test suite (no ROS or robot needed)
 #   ./run.sh --all                   --test, then --perception
 #   ./run.sh --manipulation [mode]   on the robot: pick (default), joints, calibrate, or mission
+#   ./run.sh --cameras              on the robot: build, start everything, open rqt_image_view
 #
 # Options after --perception go to the webcam demo, e.g. `./run.sh --perception --camera 1`.
 # Options after the manipulation mode are ROS parameters, e.g.
@@ -18,7 +19,7 @@ cd "$(dirname "$0")"
 DETECTOR="${DETECTOR:-src/clean_sweep_perception/models/detector.pt}"
 CLASSIFIER="${CLASSIFIER:-src/clean_sweep_perception/models/classifier.pt}"
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
 
 need_uv() {
   command -v uv >/dev/null || { echo "uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2; exit 1; }
@@ -99,6 +100,27 @@ start_camera() {
   tail -n 20 "$log" >&2
 }
 
+# build_and_source: colcon build, then source the install (ROS setup scripts read unset variables).
+build_and_source() {
+  echo "== building the workspace"
+  colcon build
+  set +u; source install/setup.bash; set -u
+}
+
+# start_driver: stretch_driver; broadcast_odom_tf because perception reports litter in odom,
+# so base_link -> odom must exist.
+start_driver() {
+  start_unless_running stretch_driver stretch_driver \
+    ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
+}
+
+# start_vision <output frame>: head camera plus perception (litter_registry).
+start_vision() {
+  start_camera camera /camera/color/image_raw d435i_high_resolution.launch.py
+  start_unless_running litter_registry perception \
+    ros2 launch clean_sweep_perception perception.launch.py ${PERCEPTION_ARGS:-output_frame:=$1}
+}
+
 # Stretch 3 gripper camera (D405), started by stretch_core's d405_basic launch (camera name
 # gripper_camera). Its color topic name varies with the realsense-ros version: see below.
 WRIST_COLORS="/gripper_camera/color/image_rect_raw /gripper_camera/color/image_raw"
@@ -119,19 +141,14 @@ run_manipulation() {
     calibrate) script=calibrate_gripper ;;
   esac
 
-  echo "== building the workspace"
-  colcon build
-  set +u; source install/setup.bash; set -u  # ROS setup scripts read unset variables
+  build_and_source
   # Print the demo's output (and its y/N prompts) right away, even when piped into tee.
   export PYTHONUNBUFFERED=1
 
-  # broadcast_odom_tf: perception reports litter in odom, so base_link -> odom must exist.
-  start_unless_running stretch_driver stretch_driver \
-    ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
+  start_driver
 
   if [ "$manip_mode" = mission ] || { [ "$manip_mode" = pick ] && [ ${#args[@]} -eq 0 ]; }; then
     # No coordinates given: pick the nearest litter that perception has confirmed.
-    start_camera camera /camera/color/image_raw d435i_high_resolution.launch.py
     # No map on the robot: track litter in odom (survives the base turning to line up).
     local output_frame=odom
     if [ "$manip_mode" = mission ]; then
@@ -139,8 +156,7 @@ run_manipulation() {
     else
       args=(-p source:=perception)
     fi
-    start_unless_running litter_registry perception \
-      ros2 launch clean_sweep_perception perception.launch.py ${PERCEPTION_ARGS:-output_frame:=$output_frame}
+    start_vision "$output_frame"
 
     if [ "${CLEAN_SWEEP_DEX_WRIST:-0}" = 1 ]; then
       # Second detector on the wrist camera, in base_link: the top grasp centers with it
@@ -168,6 +184,18 @@ run_manipulation() {
   ros2 run clean_sweep_manipulation "$script" ${args[@]+--ros-args "${args[@]}"}
 }
 
+run_cameras() {
+  command -v ros2 >/dev/null || { echo "--cameras runs on the robot: it needs ROS 2 and stretch_driver." >&2; exit 1; }
+  build_and_source
+  start_driver
+  start_vision odom
+  echo "== waiting for /litter/debug_image"
+  for _ in $(seq 1 60); do topic_exists /litter/debug_image && break; sleep 1; done
+  topic_exists /litter/debug_image || echo "WARNING: /litter/debug_image never appeared; see /tmp/clean_sweep_perception.log" >&2
+  echo "== rqt_image_view: pick litter/debug_image (or /camera/color/image_raw). Close the window to stop everything."
+  ros2 run rqt_image_view rqt_image_view
+}
+
 # --- arguments -----------------------------------------------------------------------------
 
 steps=()
@@ -181,6 +209,7 @@ for arg in "$@"; do
     --test) steps+=(test); current="" ;;
     --all) steps+=(test perception); current=perception ;;
     --manipulation) steps+=(manipulation); current=manipulation ;;
+    --cameras) steps+=(cameras); current=cameras ;;
     -h|--help) usage; exit 0 ;;
     *)
       if [ "$current" = manipulation ]; then
