@@ -274,11 +274,34 @@ def test_align_base_mode_drives_closer_when_out_of_reach(floor_xy):
     assert io.moves("translate_mobile_base")[0] > 0
 
 
+def test_drop_refuses_to_count_an_empty_gripper():
+    io = FakeIO()
+    assert StretchControl(io).drop_in_bin(backup=0) is False
+    assert all(value < 0 for value in io.moves(C.GRIPPER_CMD))
+
+
+def test_failed_pickup_lift_stops_with_gripper_closed():
+    io = FakeIO(obj_base=CAN_GRASP)
+    move = io.move
+
+    def reject_carry_lift(pose, efforts=None):
+        if io.held and pose.get(C.LIFT) == C.SAFE_LIFT:
+            return False
+        return move(pose, efforts)
+
+    io.move = reject_carry_lift
+    out = StretchControl(io, grasp_mode="side").pick_object_at(CAN_FLOOR, CAN_W, CAN_H)
+    assert out["result"] == StretchControl.ERROR
+    assert io.held
+    assert io.moves(C.GRIPPER_CMD)[-1] == C.GRIPPER["closed"]
+
+
 def test_drop_confirms_release_with_a_closed_gripper():
-    io = FakeIO(obj_base=None)
+    io = FakeIO()
+    io.held = True
     assert StretchControl(io).drop_in_bin() is True
     ap = io.moves("gripper_aperture")
-    assert ap[0] > 0 and ap[-1] < 0              # opened over the bin, then closed to check
+    assert ap[0] < 0 and ap[1] > 0 and ap[-1] < 0              # opened over the bin, then closed to check
     assert io.j["wrist_extension"] == 0.0
     # Backs up first, then lifts, then reaches out.
     moves = [next(iter(c[1])) for c in io.calls if c[0] == "move"]
@@ -287,7 +310,8 @@ def test_drop_confirms_release_with_a_closed_gripper():
 
 
 def test_return_to_start_undoes_base_moves_in_reverse():
-    io = FakeIO(obj_base=None)
+    io = FakeIO()
+    io.held = True
     robot = StretchControl(io)
     robot.rotate_base(-0.08)
     robot.drive_base(0.02)

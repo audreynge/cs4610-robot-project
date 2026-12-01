@@ -2,8 +2,9 @@
 
 import math
 import sys
+from threading import Event
 
-from clean_sweep_interfaces.msg import LitterObject
+from clean_sweep_interfaces.msg import LitterObject, LitterObjectArray
 from clean_sweep_interfaces.srv import RefineLitter, ScanForLitter, SetLitterState
 from rclpy.signals import SignalHandlerOptions
 import rclpy
@@ -124,7 +125,7 @@ class Mission:
                 raise RuntimeError("Could not move to the carry posture")
             self.nav.go(self.bins.get(target.bin, self.bins["landfill"]))
             if not self.robot.drop_in_bin(backup=0.0):
-                raise RuntimeError("Bin release could not be confirmed")
+                raise RuntimeError("Bin delivery could not be confirmed; inspect the gripper and bin")
             if not self.robot.travel_pose():
                 raise RuntimeError("Could not restore the travel posture after delivery")
             return True
@@ -139,8 +140,26 @@ class Mission:
                     if not unwinding:
                         raise
 
+    def _wait_for_detections(self):
+        received = Event()
+
+        def on_frame(msg):
+            if msg.header.frame_id in ("map", "odom"):
+                received.set()
+
+        sub = self.robot.node.create_subscription(
+            LitterObjectArray, "litter/detections", on_frame, 10)
+        try:
+            if not received.wait(30.0):
+                raise RuntimeError(
+                    "No litter/detections frames in map or odom; check synchronized "
+                    "color, aligned depth, camera info, and camera TF")
+        finally:
+            self.robot.node.destroy_subscription(sub)
+
     def run(self):
         self._transform(C.BASE_FRAME)
+        self._wait_for_detections()
         if not self.robot.position_mode() or not self.robot.travel_pose():
             raise RuntimeError("Could not prepare Stretch for travel")
         delivered = 0
