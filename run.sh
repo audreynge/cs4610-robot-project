@@ -189,10 +189,11 @@ run_cameras() {
   build_and_source
   start_driver
   start_vision odom
+  start_camera wrist_camera "$WRIST_INFO" d405_basic.launch.py
   echo "== waiting for /litter/debug_image"
   for _ in $(seq 1 60); do topic_exists /litter/debug_image && break; sleep 1; done
   topic_exists /litter/debug_image || echo "WARNING: /litter/debug_image never appeared; see /tmp/clean_sweep_perception.log" >&2
-  echo "== rqt_image_view: pick litter/debug_image (or /camera/color/image_raw). Close the window to stop everything."
+  echo "== rqt_image_view: pick litter/debug_image, /camera/color/image_raw or the /gripper_camera/color/... topic. Close the window to stop everything."
   ros2 run rqt_image_view rqt_image_view
 }
 
