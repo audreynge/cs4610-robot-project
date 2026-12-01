@@ -94,7 +94,10 @@ class LitterRegistryNode(Node):
         self._head_lock = threading.Lock()  # one head-moving request at a time
 
         self._tf_buffer = tf2_ros.Buffer()
-        self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self, spin_thread=True)
+        # No spin_thread: in Humble that spins this node on a second executor too, and two
+        # executors checking the head's action client crash with "wait set index out of bounds".
+        # main() already spins the node on a MultiThreadedExecutor.
+        self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self, spin_thread=False)
 
         detections_group = MutuallyExclusiveCallbackGroup()
         services_group = ReentrantCallbackGroup()
@@ -216,15 +219,20 @@ class LitterRegistryNode(Node):
             return response
         try:
             started = time.monotonic()
+            failed = []
             for pan in self._p["scan_pans"]:
-                if not self._head.move(pan, self._p["scan_tilt"]):
-                    response.success, response.message = False, f"head move to pan {pan:.2f} failed"
-                    break
-                time.sleep(self._p["dwell"])
+                if self._head.move(pan, self._p["scan_tilt"]):
+                    time.sleep(self._p["dwell"])
+                else:
+                    failed.append(pan)  # keep going: the other angles may still see something
+            if len(failed) == len(self._p["scan_pans"]):
+                response.success, response.message = False, "every head move failed; is the robot runstopped?"
             else:
                 response.success = self._frames_since(started) >= self._p["min_frames"]
                 if not response.success:
                     response.message = "no detector frames arrived during the scan; is litter_detector running?"
+                elif failed:
+                    response.message = "head moves failed at pan " + ", ".join(f"{p:.2f}" for p in failed)
         finally:
             self._head_lock.release()
         response.objects = self._object_msgs({State.CONFIRMED},

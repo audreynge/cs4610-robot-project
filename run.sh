@@ -110,6 +110,7 @@ build_and_source() {
 # start_driver: stretch_driver; broadcast_odom_tf because perception reports litter in odom,
 # so base_link -> odom must exist.
 start_driver() {
+  node_running stretch_driver && echo "== reusing the running stretch_driver; if moves time out (error -4), restart it"
   start_unless_running stretch_driver stretch_driver \
     ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
 }

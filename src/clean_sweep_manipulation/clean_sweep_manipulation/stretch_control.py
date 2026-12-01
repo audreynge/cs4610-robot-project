@@ -95,7 +95,12 @@ class StretchControl:
 
     def lower_lift_until_contact(self, height_m, effort=C.LIFT_CONTACT_EFFORT):
         """Lower the lift, stopping early if it presses on something (floor or object)."""
-        return self.io.move({C.LIFT: _clamp(height_m, C.LIFT_LIMITS)}, efforts={C.LIFT: effort})
+        ok = self.io.move({C.LIFT: _clamp(height_m, C.LIFT_LIMITS)}, efforts={C.LIFT: effort})
+        # 2026-12-01: grasps closed ~1.6 cm above the aim with no warning. This shows whether the
+        # lift stopped short (contact, tolerance) or reached its target and the TF is what's off.
+        self._info(f"lift: wanted {height_m:.3f} m, reached {self.lift_height():.3f} m, "
+                   f"grasp center z {self.grasp_center_in_base()[2]:.3f} m")
+        return ok
 
     def set_arm(self, extension_m):
         return self.io.move({C.ARM: _clamp(extension_m, C.ARM_LIMITS)})
