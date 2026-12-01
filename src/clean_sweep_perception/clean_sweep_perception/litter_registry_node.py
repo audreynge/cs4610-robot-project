@@ -159,11 +159,12 @@ class LitterRegistryNode(Node):
         msg.state = int(obj.state)
         return msg
 
-    def _object_msgs(self, states=None) -> list[LitterObject]:
+    def _object_msgs(self, states=None, seen_since=None) -> list[LitterObject]:
         stamp = self.get_clock().now().to_msg()
         with self._lock:
             return [self._to_msg(o, stamp) for o in self._registry.objects()
-                    if states is None or o.state in states]
+                    if (states is None or o.state in states)
+                    and (seen_since is None or o.last_seen >= seen_since)]
 
     def _publish(self) -> None:
         array = LitterObjectArray()
@@ -209,7 +210,7 @@ class LitterRegistryNode(Node):
         response.message = "" if response.success else f"no object with id {request.id}"
         return response
 
-    def _on_scan(self, _request, response):
+    def _on_scan(self, request, response):
         if not self._head_lock.acquire(blocking=False):
             response.success, response.message = False, "head is busy with another request"
             return response
@@ -226,7 +227,8 @@ class LitterRegistryNode(Node):
                     response.message = "no detector frames arrived during the scan; is litter_detector running?"
         finally:
             self._head_lock.release()
-        response.objects = self._object_msgs({State.CONFIRMED})
+        response.objects = self._object_msgs({State.CONFIRMED},
+                                             seen_since=started if request.fresh_only else None)
         return response
 
     def _look_at_object(self, object_id: int) -> tuple[Look | None, str]:

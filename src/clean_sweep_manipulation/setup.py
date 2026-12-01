@@ -20,6 +20,7 @@ setup(
         "console_scripts": [
             "demo_arm_gripper = clean_sweep_manipulation.demo_arm_gripper:main",
             "calibrate_gripper = clean_sweep_manipulation.calibrate_gripper:main",
+            "mission = clean_sweep_manipulation.mission:main",
             "demo_pick = clean_sweep_manipulation.demo_pick:main",
         ],
     },

@@ -4,7 +4,7 @@
 #   ./run.sh --perception            live litter detection on this laptop's webcam
 #   ./run.sh --test                  every test suite (no ROS or robot needed)
 #   ./run.sh --all                   --test, then --perception
-#   ./run.sh --manipulation [mode]   on the robot: pick (default), joints, or calibrate
+#   ./run.sh --manipulation [mode]   on the robot: pick (default), joints, calibrate, or mission
 #
 # Options after --perception go to the webcam demo, e.g. `./run.sh --perception --camera 1`.
 # Options after the manipulation mode are ROS parameters, e.g.
@@ -114,6 +114,7 @@ run_manipulation() {
   local script args=(${manip_args[@]+"${manip_args[@]}"})
   case "$manip_mode" in
     pick) script=demo_pick ;;
+    mission) script=mission ;;
     joints) script=demo_arm_gripper ;;
     calibrate) script=calibrate_gripper ;;
   esac
@@ -128,13 +129,18 @@ run_manipulation() {
   start_unless_running stretch_driver stretch_driver \
     ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
 
-  if [ "$manip_mode" = pick ] && [ ${#args[@]} -eq 0 ]; then
+  if [ "$manip_mode" = mission ] || { [ "$manip_mode" = pick ] && [ ${#args[@]} -eq 0 ]; }; then
     # No coordinates given: pick the nearest litter that perception has confirmed.
     start_camera camera /camera/color/image_raw d435i_high_resolution.launch.py
     # No map on the robot: track litter in odom (survives the base turning to line up).
+    local output_frame=odom
+    if [ "$manip_mode" = mission ]; then
+      output_frame=map
+    else
+      args=(-p source:=perception)
+    fi
     start_unless_running litter_registry perception \
-      ros2 launch clean_sweep_perception perception.launch.py ${PERCEPTION_ARGS:-output_frame:=odom}
-    args=(-p source:=perception)
+      ros2 launch clean_sweep_perception perception.launch.py ${PERCEPTION_ARGS:-output_frame:=$output_frame}
 
     if [ "${CLEAN_SWEEP_DEX_WRIST:-0}" = 1 ]; then
       # Second detector on the wrist camera, in base_link: the top grasp centers with it
@@ -179,7 +185,7 @@ for arg in "$@"; do
     *)
       if [ "$current" = manipulation ]; then
         case "$arg" in
-          pick|joints|calibrate) manip_mode=$arg ;;
+          pick|joints|calibrate|mission) manip_mode=$arg ;;
           *) manip_args+=("$arg") ;;
         esac
       else

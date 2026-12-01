@@ -154,9 +154,8 @@ class StretchControl:
 
     def travel_pose(self):
         """Arm in, lift at a safe height, wrist in grasp pose: before driving or reaching."""
-        self.retract_arm()
-        self.set_lift(C.SAFE_LIFT)
-        self.wrist_grasp_pose()
+        return (self.retract_arm() and self.set_lift(C.SAFE_LIFT)
+                and self.wrist_grasp_pose())
 
     # ------------------------------------------------------- grasp check
     def is_holding(self):
@@ -416,15 +415,18 @@ class StretchControl:
         whether something is stuck between them, but closed fingers can.
         Returns True if the object was released.
         """
-        self.position_mode()
-        if backup > 0:
-            self.drive_base(-backup)
-        self.set_lift(lift)
-        self.set_arm(arm)
-        self.open_gripper()
+        if not self.position_mode() or (backup > 0 and not self.drive_base(-backup)):
+            return False
+        if not (self.set_lift(lift) and self.set_arm(arm)):
+            self.retract_arm()
+            return False
+        opened = self.open_gripper()
+        if not opened:
+            self.retract_arm()
+            return False
         self.io.sleep(C.GRASP_SETTLE_S)
-        self.retract_arm()
-        self.close_gripper()
+        if not self.retract_arm() or not self.close_gripper():
+            return False
         self.io.sleep(C.GRASP_SETTLE_S)
         released = not self.is_holding()
         if not released:

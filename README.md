@@ -73,6 +73,41 @@ Before trusting either on the robot, check the robot-specific settings:
 [perception](src/clean_sweep_perception/README.md#settings-to-check-on-the-real-robot) (camera rotation, topics, head action, scan angles)
 and [manipulation](src/clean_sweep_manipulation/README.md#calibrate-before-trusting-a-grasp) (wrist, gripper, floor and bin values).
 
+### Autonomous navigation and pickup
+
+Bring up the Stretch driver and a localized Nav2 stack for the demo room before
+starting the mission. Build or reload the room map with your robot's mapping
+setup, initialize localization, and verify the `map → odom → base_link` transform
+and `/navigate_to_pose` action. Configure Nav2's footprint for the retracted arm
+and carry posture, enable obstacle sensing, and check its final pose tolerances
+against manipulation's 3 cm fore/aft reach tolerance before attempting pickups.
+
+Create a ROS parameter file for `clean_sweep_mission`. Supply the measured
+`item_standoff` in meters from the base center to the object on its right, and
+`landfill_pose` as `[x, y, yaw]` in the map (meters and radians). Park with the bin
+on the arm side and within the configured drop reach. Optional parameters are
+`recycling_pose` in the same format, `search_poses` as a flat list of map pose
+triples, `max_items` (default 5), `navigation_timeout` (default 90 seconds), and
+`nav_action` (default `navigate_to_pose`). Use decimal values for coordinates
+and angles in YAML. Missing recycling pose routes all items to landfill.
+
+```bash
+./run.sh --manipulation mission --params-file /absolute/path/to/mission.yaml
+```
+
+The mission uses the registry behind `/litter/markers` and chooses the closest
+grasp-sized target observed during a head sweep. It asks Nav2 to park with the
+item beside the arm, switches the driver back to position mode, and refines the
+detection before each arm-only attempt. After a verified grasp it retracts,
+navigates to the selected bin, and drops without the demo's backup move.
+When a sweep finds nothing it advances to the next configured search pose.
+It skips failed grasps and stops on navigation or delivery errors.
+
+Start with one item and one bin. Confirm localization, item alignment and bin
+drop, then try an obstructed path, Ctrl-C during travel, and a multi-item run.
+The map, footprint, bin poses, and deployment parameters must match the room
+and Stretch hardware.
+
 ### Packages
 
 ROS 2 packages live in `src/` (build with `colcon build` from the repo root).
