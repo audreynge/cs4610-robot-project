@@ -247,6 +247,16 @@ def test_pick_litter_converts_from_map_frame():
     assert out["result"] == StretchControl.SUCCESS, out
 
 
+def test_pick_litter_applies_aim_correction(monkeypatch):
+    monkeypatch.setattr(C, "AIM_FORWARD", 0.03)
+    monkeypatch.setattr(C, "AIM_OUT", 0.02)
+    robot = StretchControl(FakeIO(), grasp_mode="side")
+    aimed = []
+    robot.pick_object_at = lambda floor, **kw: aimed.append(floor)
+    robot.pick_litter(litter_msg(0.10, -0.50, CAN_H / 2, frame="base_link"))
+    assert aimed[0][0] == pytest.approx(0.13) and aimed[0][1] == pytest.approx(-0.52)
+
+
 def test_pick_litter_without_tf_reports_error():
     io = FakeIO()
     out = StretchControl(io).pick_litter(litter_msg(1.0, 1.0, 0.0, frame="odom"))

@@ -310,6 +310,11 @@ class StretchControl:
         except RuntimeError as e:
             self._warn(f"pick: {e}")
             return {"result": self.ERROR, "attempts": 0, "reach": None, "message": str(e)}
+        if C.AIM_FORWARD or C.AIM_OUT:
+            # The arm side is -y, so "further out" is more negative y.
+            self._info(f"pick: aim correction {C.AIM_FORWARD * 100:+.1f} cm forward, "
+                       f"{C.AIM_OUT * 100:+.1f} cm out")
+            floor_base = (floor_base[0] + C.AIM_FORWARD, floor_base[1] - C.AIM_OUT, floor_base[2])
         return self.pick_object_at(floor_base, object_width=float(litter.width),
                                    object_height=float(litter.height),
                                    retries=retries, align_base=align_base)

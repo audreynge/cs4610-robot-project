@@ -7,6 +7,7 @@ Two settings come from the environment so the same code runs everywhere:
     CLEAN_SWEEP_PLATFORM = real | sim     (gripper numbers differ between them)
     CLEAN_SWEEP_DEX_WRIST = 0 | 1         (Stretch 2 standard gripper = 0, the default;
                                            Stretch 3 / dex wrist = 1)
+    CLEAN_SWEEP_AIM_FORWARD, CLEAN_SWEEP_AIM_OUT   (m, see AIM_FORWARD below)
 """
 
 import math
@@ -72,6 +73,12 @@ GRASP_Z_OFFSET = 0.0        # extra height on top of the above (m), CALIBRATE
 REACH_CORRECTION_MIN = 0.005  # arm out: correct the gripper if it's further than this off (m)
 REACH_X_TOLERANCE = 0.03    # object may be this far ahead/behind the arm line (m)
 MIN_SIDE_DISTANCE = 0.0     # object must be at least this far out from the retracted gripper (m)
+# Fixed correction to where perception says the object is, in base_link (m), for picks that
+# use perception. AIM_FORWARD > 0 aims further toward the robot's front, AIM_OUT > 0 further
+# out along the arm. Measure a consistent miss on the robot and set it from the environment,
+# e.g. CLEAN_SWEEP_AIM_FORWARD=0.03. Only needed while the close-up re-measure fails.
+AIM_FORWARD = float(os.environ.get("CLEAN_SWEEP_AIM_FORWARD", "0"))
+AIM_OUT = float(os.environ.get("CLEAN_SWEEP_AIM_OUT", "0"))
 # When the base has to drive closer, park with the object this far out from the retracted
 # gripper (m), i.e. this much arm extension. Mid-reach (0.26) put it about 0.38 m to the side,
 # where the head looks so steeply down that the detector found nothing (2026-12-01, both
