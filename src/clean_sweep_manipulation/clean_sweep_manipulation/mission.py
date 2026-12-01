@@ -97,6 +97,7 @@ class Mission:
     def _deliver(self, target, pose):
         self._state(target, LitterObject.STATE_TARGETED)
         holding = False
+        uncertain = False
         try:
             self.nav.go(pose)
             for _ in range(C.DEFAULT_RETRIES + 1):
@@ -109,6 +110,9 @@ class Mission:
                     holding = True
                     break
                 self.log.warning(f"Litter {target.id}: {out['result']} {out['message']}")
+                if out["result"] == self.robot.GRASP_UNCERTAIN:
+                    uncertain = True
+                    raise RuntimeError(out["message"])
                 if out["result"] == self.robot.ERROR:
                     raise RuntimeError(f"Manipulation failed: {out['message']}")
                 if out["result"] != self.robot.GRASP_FAILED:
@@ -125,7 +129,7 @@ class Mission:
                 raise RuntimeError("Could not restore the travel posture after delivery")
             return True
         finally:
-            if not holding:
+            if not holding and not uncertain:
                 unwinding = sys.exc_info()[0] is not None
                 try:
                     self._state(target, LitterObject.STATE_FAILED)

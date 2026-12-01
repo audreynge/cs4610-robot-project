@@ -26,6 +26,7 @@ class StretchControl:
     # Result codes the state machine branches on.
     SUCCESS = "SUCCESS"                    # object in the gripper, arm retracted (out of the camera's view)
     GRASP_FAILED = "GRASP_FAILED"          # tried 1 + retries times; nothing in the gripper
+    GRASP_UNCERTAIN = "GRASP_UNCERTAIN"    # may be holding; stop with the gripper closed
     NEEDS_REPOSITION = "NEEDS_REPOSITION"  # not beside the arm / out of reach: see result["reach"]
     TOO_LARGE = "TOO_LARGE"                # wider than the gripper opens: skip it
     ERROR = "ERROR"                        # e.g. no TF to the object's frame: see result["message"]
@@ -395,13 +396,20 @@ class StretchControl:
             elif wrist:
                 # Soft things (paper) barely load the fingers, so trust the camera over effort.
                 self._info("wrist camera: the object is in the gripper")
-            if wrist or (wrist is None and self.is_holding()):
-                self.retract_arm()
+            finger_holding = not wrist and self.is_holding()
+            if not self.retract_arm():
+                return {"result": self.ERROR, "attempts": attempt, "reach": reach,
+                        "message": "arm retraction failed; gripper left closed"}
+            if wrist or (wrist is None and finger_holding):
                 return {"result": self.SUCCESS, "attempts": attempt, "reach": reach, "message": ""}
+            if wrist is None or finger_holding:
+                msg = "pickup could not be verified; gripper left closed for inspection"
+                self._warn(f"pick: {msg}")
+                return {"result": self.GRASP_UNCERTAIN, "attempts": attempt, "reach": reach,
+                        "message": msg}
 
+            # Both checks indicate a miss. Only the next attempt may reopen the gripper.
             self._warn(f"pick: grasp attempt {attempt} failed")
-            self.open_gripper()
-            self.retract_arm()   # back out before the next try (side grasp must re-lower beside it)
 
         return {"result": self.GRASP_FAILED, "attempts": attempts, "reach": reach,
                 "message": "grasp failed on every attempt"}

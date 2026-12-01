@@ -35,7 +35,8 @@ robot = StretchControl(io)
 | Code | Meaning | What the state machine does |
 |---|---|---|
 | `SUCCESS` | Object held, arm retracted (out of the camera's view) | `litter/verify_pickup`, then deliver |
-| `GRASP_FAILED` | Failed 1 + 2 retries | `litter/set_state FAILED`, next object |
+| `GRASP_FAILED` | Both grasp checks indicate a miss after retries | `litter/set_state FAILED`, next object |
+| `GRASP_UNCERTAIN` | Grasp checks disagree or cannot confirm the pickup | Stop with the arm retracted and gripper closed for inspection |
 | `NEEDS_REPOSITION` | Not beside the arm or out of reach; `result["reach"]["dx"]` = drive forward this much (m) | Navigation adjusts, then `refine` + pick again |
 | `TOO_LARGE` | Wider than the gripper opens (about 9 cm). No motion. | `set_state FAILED`, next object |
 | `ERROR` | e.g. no TF from the object's frame (is `map` running?); see `result["message"]` | Retry or skip |

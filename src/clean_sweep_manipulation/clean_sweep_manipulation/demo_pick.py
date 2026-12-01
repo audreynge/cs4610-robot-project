@@ -139,6 +139,8 @@ def main():
                                    align_base=align)
 
     print(f"RESULT: {out['result']} after {out['attempts']} attempt(s). {out['message']}")
+    if out["result"] in (robot.GRASP_UNCERTAIN, robot.ERROR):
+        raise SystemExit(out["message"])
     if out["result"] == robot.NEEDS_REPOSITION and out["reach"]:
         print(f"  drive the base by dx={out['reach']['dx']:.3f} m")
     if out["result"] == robot.SUCCESS and input("Test the bin drop? [y/N] ").lower() == "y":

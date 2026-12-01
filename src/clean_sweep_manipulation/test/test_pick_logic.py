@@ -166,7 +166,9 @@ def test_lowering_uses_a_contact_threshold():
 
 def test_missed_grasp_retries_then_gives_up():
     io = FakeIO(obj_base=None)                   # nothing there to grab
-    out = StretchControl(io, grasp_mode="side").pick_object_at(CAN_FLOOR, 0.04, CAN_H, retries=2)
+    robot = StretchControl(io, grasp_mode="top")
+    robot.wrist_sees_it_held = lambda *_: False
+    out = robot.pick_object_at(CAN_FLOOR, 0.04, CAN_H, retries=2)
     assert out["result"] == StretchControl.GRASP_FAILED
     assert out["attempts"] == 3
     opens = [a for a in io.moves("gripper_aperture") if a > 0]
@@ -210,7 +212,7 @@ def test_low_reading_before_the_lift_doesnt_drop_a_held_object():
 def test_slip_on_lift_counts_as_failure():
     io = FakeIO(obj_base=CAN_GRASP, slips=True)
     out = StretchControl(io, grasp_mode="side").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
-    assert out["result"] == StretchControl.GRASP_FAILED
+    assert out["result"] == StretchControl.GRASP_UNCERTAIN
 
 
 def test_too_large_skips_without_moving():
@@ -320,7 +322,7 @@ def test_drop_detects_stuck_object():
 def test_wrist_camera_recenters_a_top_grasp():
     # The head camera's estimate is 4 cm off: the grasp misses without the wrist camera.
     actual = (CAN_GRASP[0] + 0.04, CAN_GRASP[1] - 0.03, CAN_GRASP[2])
-    for wrist, expected in ((False, StretchControl.GRASP_FAILED), (True, StretchControl.SUCCESS)):
+    for wrist, expected in ((False, StretchControl.GRASP_UNCERTAIN), (True, StretchControl.SUCCESS)):
         io = FakeIO(obj_base=actual, wrist_camera=wrist)
         out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
         assert out["result"] == expected, (wrist, out)
@@ -332,7 +334,7 @@ def test_wrist_camera_catches_a_grasp_that_left_the_object_behind():
     robot = StretchControl(io, grasp_mode="top")
     robot.center_over_object = lambda obj: obj      # don't let it fix the aim
     out = robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
-    assert out["result"] == StretchControl.GRASP_FAILED, out
+    assert out["result"] == StretchControl.GRASP_UNCERTAIN, out
     # Without the camera, the same false reading counts as a success.
     io = FakeIO(obj_base=(CAN_GRASP[0] + 0.04, *CAN_GRASP[1:]), false_hold=True)
     out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
@@ -344,10 +346,14 @@ def test_wrist_camera_confirms_a_soft_grasp_the_fingers_barely_feel():
     io = FakeIO(obj_base=CAN_GRASP, wrist_camera=True, soft=True)
     out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
     assert out["result"] == StretchControl.SUCCESS, out
-    # Without the camera, effort alone calls it a miss.
+    # Run through the retry path too. A light object can still be held despite low effort.
     io = FakeIO(obj_base=CAN_GRASP, soft=True)
-    out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
-    assert out["result"] == StretchControl.GRASP_FAILED
+    out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=2)
+    assert io.held, out
+    assert io.moves(C.ARM)[-1] == C.ARM_LIMITS[0]
+    assert io.moves(C.GRIPPER_CMD)[-1] == C.GRIPPER["closed"]
+    assert out["attempts"] == 1
+    assert out["result"] == StretchControl.GRASP_UNCERTAIN
 
 
 def test_approach_remeasures_after_wheel_slip():
