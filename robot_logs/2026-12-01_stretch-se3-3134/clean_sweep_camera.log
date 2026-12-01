@@ -1,0 +1,47 @@
+[INFO] [launch]: All log files can be found below /home/cleansweep/.ros/log/2026-12-01-17-04-46-664593-stretch-se3-3134-67417
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: D435i launched in high resolution
+[INFO] [realsense2_camera_node-1]: process started with pid [67436]
+[INFO] [d435i_accel_correction-2]: process started with pid [67438]
+[d435i_accel_correction-2] [INFO] [1796162687.032922549] [d435i_accel_correction_node]: d435i_accel_correction_node started
+[realsense2_camera_node-1] [0m[INFO] [1796162687.204537228] [camera]: RealSense ROS v4.55.1[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.204669435] [camera]: Built with LibRealSense v2.57.7[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.204684934] [camera]: Running with LibRealSense v2.57.7[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.222370053] [camera]: Device with serial number 250122074852 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.222446302] [camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:0d.0/usb2/2-1/2-1:1.0/video4linux/video0 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.222457624] [camera]: Device with name Intel RealSense D435IF was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.222690741] [camera]: Device with port number 2-1 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.222709201] [camera]: Device USB type: 3.2[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162687.222719850] [camera]: Resetting device...[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.252974120] [camera]: Device with serial number 250122074852 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.253028930] [camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:0d.0/usb2/2-1/2-1:1.0/video4linux/video0 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.253037345] [camera]: Device with name Intel RealSense D435IF was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.253173675] [camera]: Device with port number 2-1 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.253184580] [camera]: Device USB type: 3.2[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.253243206] [camera]: getParameters...[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592053290] [camera]: JSON file is loaded! (/home/cleansweep/ament_ws/install/stretch_core/share/stretch_core/config/HighAccuracyPreset.json)[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592206965] [camera]: Device Name: Intel RealSense D435IF[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592248772] [camera]: Device Serial No: 250122074852[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592283928] [camera]: Device physical port: /sys/devices/pci0000:00/0000:00:0d.0/usb2/2-1/2-1:1.0/video4linux/video0[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592315389] [camera]: Device FW version: 5.16.0.1[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592344775] [camera]: Device Product ID: 0x0B3A[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.592387807] [camera]: Sync Mode: On[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162693.729353182] [camera]: re-enable the stream for the change to take effect.[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162693.730103010] [camera]: re-enable the stream for the change to take effect.[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162693.737614557] [camera]: re-enable the stream for the change to take effect.[0m
+[realsense2_camera_node-1] [31m[ERROR] [1796162693.738322690] [camera]: Given value, 63 is invalid. Set ROS param back to: 100[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.744219418] [camera]: Stopping Sensor: Depth Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.744326646] [camera]: Stopping Sensor: RGB Camera[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.744353792] [camera]: Stopping Sensor: Motion Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.765843737] [camera]: Starting Sensor: Depth Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.769155215] [camera]: Open profile: stream_type: Depth(0), Format: Z16, Width: 1280, Height: 720, FPS: 15[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.800539248] [camera]: Starting Sensor: RGB Camera[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.804489065] [camera]: Open profile: stream_type: Color(0), Format: RGB8, Width: 1280, Height: 720, FPS: 15[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.818465368] [camera]: Starting Sensor: Motion Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.820006095] [camera]: Open profile: stream_type: Accel(0)Format: MOTION_XYZ32F, FPS: 100[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.820044170] [camera]: Open profile: stream_type: Gyro(0)Format: MOTION_XYZ32F, FPS: 200[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162693.822826296] [camera]: RealSense Node Is Up![0m
+[realsense2_camera_node-1] [33m[WARN] [1796162694.766382808] [camera]: XXX Hardware Notification:Motion Module failure,1.79616e+12,Error,Hardware Error[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162694.766468043] [camera]: Hardware Notification:Motion Module failure,1.79616e+12,Error,Hardware Error[0m

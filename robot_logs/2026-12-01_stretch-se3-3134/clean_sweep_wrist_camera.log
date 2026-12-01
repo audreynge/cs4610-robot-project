@@ -1,0 +1,33 @@
+[INFO] [launch]: All log files can be found below /home/cleansweep/.ros/log/2026-12-01-17-04-57-286407-stretch-se3-3134-68004
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [realsense2_camera_node-1]: process started with pid [68025]
+[realsense2_camera_node-1] [0m[INFO] [1796162697.518299755] [gripper_camera]: RealSense ROS v4.55.1[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.518416857] [gripper_camera]: Built with LibRealSense v2.57.7[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.518433406] [gripper_camera]: Running with LibRealSense v2.57.7[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.530347333] [gripper_camera]: Device with serial number 250122074852 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.530404601] [gripper_camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:0d.0/usb2/2-1/2-1:1.0/video4linux/video0 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.530410841] [gripper_camera]: Device with name Intel RealSense D435IF was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.530524353] [gripper_camera]: Device with port number 2-1 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.534844032] [gripper_camera]: Device with serial number 130322271052 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.534882831] [gripper_camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:14.0/usb3/3-2/3-2.2/3-2.2.3/3-2.2.3.1/3-2.2.3.1:1.0/video4linux/video6 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.534889435] [gripper_camera]: Device with name Intel RealSense D405 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.535013089] [gripper_camera]: Device with port number 3-2.2.3.1 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.535020975] [gripper_camera]: Device USB type: 2.1[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162697.535025940] [gripper_camera]: Device 130322271052 is connected using a 2.1 port. Reduced performance is expected.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.535065637] [gripper_camera]: getParameters...[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811661865] [gripper_camera]: JSON file is loaded! (/home/cleansweep/ament_ws/install/stretch_core/share/stretch_core/config/HighAccuracyPreset.json)[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811780596] [gripper_camera]: Device Name: Intel RealSense D405[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811798974] [gripper_camera]: Device Serial No: 130322271052[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811812309] [gripper_camera]: Device physical port: /sys/devices/pci0000:00/0000:00:14.0/usb3/3-2/3-2.2/3-2.2.3/3-2.2.3.1/3-2.2.3.1:1.0/video4linux/video6[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811826810] [gripper_camera]: Device FW version: 5.16.0.1[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811839262] [gripper_camera]: Device Product ID: 0x0B5B[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.811851071] [gripper_camera]: Sync Mode: On[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162697.901323569] [gripper_camera]: re-enable the stream for the change to take effect.[0m
+[realsense2_camera_node-1] [33m[WARN] [1796162697.901964699] [gripper_camera]: re-enable the stream for the change to take effect.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.906719463] [gripper_camera]: Stopping Sensor: Depth Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.918990152] [gripper_camera]: Starting Sensor: Depth Module[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.923829019] [gripper_camera]: Open profile: stream_type: Color(0), Format: RGB8, Width: 848, Height: 480, FPS: 10[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.923863060] [gripper_camera]: Open profile: stream_type: Depth(0), Format: Z16, Width: 480, Height: 270, FPS: 15[0m
+[realsense2_camera_node-1] [0m[INFO] [1796162697.925264558] [gripper_camera]: RealSense Node Is Up![0m

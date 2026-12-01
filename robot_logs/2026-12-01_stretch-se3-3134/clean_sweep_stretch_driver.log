@@ -1,0 +1,41 @@
+[INFO] [launch]: All log files can be found below /home/cleansweep/.ros/log/2026-12-01-16-51-59-545705-stretch-se3-3134-62558
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: 
+
+WARNING: Calibrated backlash params not available. Using uncalibrated params.
+
+[INFO] [launch.user]: 
+
+WARNING: Calibrated URDF not available. Using uncalibrated URDF.
+
+[INFO] [stretch_driver-3]: process started with pid [62598]
+[INFO] [joint_state_publisher-1]: process started with pid [62594]
+[INFO] [robot_state_publisher-2]: process started with pid [62596]
+[stretch_driver-3] [0m[INFO] [1796161920.769138528] [stretch_driver]: For use with S T R E T C H (TM) RESEARCH EDITION from Hello Robot Inc.[0m
+[stretch_driver-3] [0m[INFO] [1796161920.769384147] [stretch_driver]: stretch_driver started[0m
+[stretch_driver-3] Key mapped to End-Of-Arm Tool: eoa_wrist_dw3_tool_sg3
+[stretch_driver-3] [INFO] [robot_monitor]: Runstop activated
+[stretch_driver-3] [0m[INFO] [1796161922.496237102] [stretch_driver]: broadcast_odom_tf = True[0m
+[stretch_driver-3] [0m[INFO] [1796161922.534500670] [stretch_driver]: rate = 30.0 Hz[0m
+[stretch_driver-3] [0m[INFO] [1796161922.535158101] [stretch_driver]: twist timeout = 0.5 s[0m
+[stretch_driver-3] [0m[INFO] [1796161922.535694221] [stretch_driver]: base_frame_id = base_link[0m
+[stretch_driver-3] [0m[INFO] [1796161922.536233471] [stretch_driver]: odom_frame_id = odom[0m
+[stretch_driver-3] [0m[INFO] [1796161922.588486789] [stretch_driver]: Changed to mode = position[0m
+[stretch_driver-3] [0m[INFO] [1796161922.624685265] [stretch_driver]: Changed to mode = runstopped[0m
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.61
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.59
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 9.05
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.58
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.60
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.80
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 9.31
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.83
+[stretch_driver-3] [INFO] [robot_monitor]: High current of: 8.81
+[stretch_driver-3] [0m[INFO] [1796161938.009642632] [stretch_driver]: Received goal request[0m
+[stretch_driver-3] -------------------------------------------
+[stretch_driver-3] Errored goal
+[stretch_driver-3] [0m[INFO] [1796161938.016075696] [stretch_driver]: stretch_driver joint_traj action: Cannot execute goals while in mode=runstopped[0m
+[stretch_driver-3] [0m[INFO] [1796161938.040844427] [stretch_driver]: Received goal request[0m
+[stretch_driver-3] -------------------------------------------
+[stretch_driver-3] Errored goal
+[stretch_driver-3] [0m[INFO] [1796161938.044342979] [stretch_driver]: stretch_driver joint_traj action: Cannot execute goals while in mode=runstopped[0m

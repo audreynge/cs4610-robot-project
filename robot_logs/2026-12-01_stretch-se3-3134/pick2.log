@@ -1,0 +1,29 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.45s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.10s]
+Finished <<< clean_sweep_perception [1.10s]
+
+Summary: 3 packages finished [1.79s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+== starting the camera (log: /tmp/clean_sweep_camera.log)
+== starting litter_registry (log: /tmp/clean_sweep_perception.log)
+== starting the wrist_camera (log: /tmp/clean_sweep_wrist_camera.log)
+== starting wrist/litter_detector (log: /tmp/clean_sweep_wrist_detector.log)
+== manipulation: demo_pick
+Target: id=1 cup width=0.120 height=0.197, at (-0.421, -0.797) in base_link
+[INFO] [1796161369.898706304] [clean_sweep_demo_pick]: align: facing the object (-117.8 deg), driving 0.378 m
+[INFO] [1796161378.491299811] [clean_sweep_demo_pick]: align: rotating base 90.0 deg
+refine failed (not seen up close; it may have been a false positive)
+[INFO] [1796161384.350674288] [clean_sweep_demo_pick]: align: rotating base -0.7 deg
+[INFO] [1796161385.027415123] [clean_sweep_demo_pick]: pick attempt 1/1 (top): {'drive_x': -2.4486732086437257e-11, 'arm_ext': 0.3867090608293863, 'lift': 0.23478340300196748, 'clamped': False}
+[WARN] [1796161390.653480176] [clean_sweep_demo_pick]: wrist camera: no detections under the gripper, keeping the estimate
+[WARN] [1796161394.258844791] [clean_sweep_demo_pick]: wrist camera: no detections under the gripper, keeping the estimate
+[INFO] [1796161395.852774004] [clean_sweep_demo_pick]: pick: closing with the gripper at (-0.021, -0.512, 0.115), aim (-0.021, -0.509, 0.099) in base_link
+[INFO] [1796161403.871429926] [clean_sweep_demo_pick]: grasp check: finger=-0.084 effort=-19.9 holding=False
+[WARN] [1796161407.378105559] [clean_sweep_demo_pick]: pick: pickup could not be verified; gripper left closed for inspection
+RESULT: GRASP_UNCERTAIN after 1 attempt(s). pickup could not be verified; gripper left closed for inspection
+pickup could not be verified; gripper left closed for inspection
+[ros2run]: Process exited with failure 1

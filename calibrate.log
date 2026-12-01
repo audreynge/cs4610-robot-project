@@ -1,0 +1,23 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.46s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.09s]
+Finished <<< clean_sweep_perception [1.09s]
+
+Summary: 3 packages finished [1.79s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+== manipulation: calibrate_gripper
+platform=real  open=0.3  closed=-0.03
+  open: position=0.5975  effort=-1.17
+
+Gripper EMPTY? Press Enter to close...  closed on nothing: position=-0.0840  effort=-18.16
+
+Put an object between the fingers, then press Enter to close...  closed on object: position=-0.0808  effort=-33.98
+
+Paste into config.GRIPPER_BY_PLATFORM['real']:
+    'empty_closed_finger': -0.0840,
+    'holding_tolerance': None,   # position barely changed (0.0032): check off
+    'min_holding_effort': 26.1,
+NOTE: the finger position is the same with and without the object (flexible fingertips), so the grasp check can only use effort.

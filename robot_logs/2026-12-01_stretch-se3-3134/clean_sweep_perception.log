@@ -1,0 +1,32 @@
+[INFO] [launch]: All log files can be found below /home/cleansweep/.ros/log/2026-12-01-17-04-55-290915-stretch-se3-3134-67877
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [litter_detector-1]: process started with pid [67912]
+[INFO] [litter_registry-2]: process started with pid [67914]
+[litter_registry-2] Exception in thread Thread-1 (run_func):
+[litter_registry-2] Traceback (most recent call last):
+[litter_registry-2]   File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+[litter_registry-2]     self.run()
+[litter_registry-2]   File "/usr/lib/python3.10/threading.py", line 953, in run
+[litter_registry-2]     self._target(*self._args, **self._kwargs)
+[litter_registry-2]   File "/opt/ros/humble/lib/python3.10/site-packages/tf2_ros/transform_listener.py", line 95, in run_func
+[litter_registry-2]     self.executor.spin()
+[litter_registry-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 298, in spin
+[litter_registry-2]     self.spin_once()
+[litter_registry-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 773, in spin_once
+[litter_registry-2]     self._spin_once_impl(timeout_sec)
+[litter_registry-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 762, in _spin_once_impl
+[litter_registry-2]     handler, entity, node = self.wait_for_ready_callbacks(timeout_sec=timeout_sec)
+[litter_registry-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 745, in wait_for_ready_callbacks
+[litter_registry-2]     return next(self._cb_iter)
+[litter_registry-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 664, in _wait_for_ready_callbacks
+[litter_registry-2]     if wt in waitables and wt.is_ready(wait_set):
+[litter_registry-2]   File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/action/client.py", line 233, in is_ready
+[litter_registry-2]     ready_entities = self._client_handle.is_ready(wait_set)
+[litter_registry-2] rclpy._rclpy_pybind11.RCLError: Failed to get number of ready entities for action client: wait set index for status subscription is out of bounds, at ./src/rcl_action/action_client.c:623
+[litter_detector-1] [INFO] [1796162697.314857248] [litter_detector]: Detector /home/cleansweep/Desktop/cs4610-robot-project/install/clean_sweep_perception/share/clean_sweep_perception/models/detector_int8_openvino_model, classifier /home/cleansweep/Desktop/cs4610-robot-project/install/clean_sweep_perception/share/clean_sweep_perception/models/classifier_int8_openvino_model, listening on /camera/color/image_raw
+[litter_detector-1] [WARN] [1796162697.620340811] [litter_detector]: TF not available: "base_link" passed to lookupTransform argument target_frame does not exist. 
+[litter_detector-1] [WARN] [1796162702.729202719] [litter_detector]: TF not available: "odom" passed to lookupTransform argument target_frame does not exist. 
+[litter_detector-1] [WARN] [1796162708.063501194] [litter_detector]: TF not available: "odom" passed to lookupTransform argument target_frame does not exist. 
+[litter_detector-1] [WARN] [1796162713.337139463] [litter_detector]: TF not available: "odom" passed to lookupTransform argument target_frame does not exist. 
+[litter_detector-1] [WARN] [1796162718.399006444] [litter_detector]: TF not available: "odom" passed to lookupTransform argument target_frame does not exist. 
+[litter_registry-2] [ERROR] [1796162723.067210556] [litter_registry]: head move to pan=-2.40 tilt=-0.75 failed (status 6, error -4)

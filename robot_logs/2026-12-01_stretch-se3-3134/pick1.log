@@ -1,0 +1,46 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.44s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.10s]
+Finished <<< clean_sweep_perception [1.10s]
+
+Summary: 3 packages finished [1.79s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+== starting the camera (log: /tmp/clean_sweep_camera.log)
+== starting litter_registry (log: /tmp/clean_sweep_perception.log)
+== starting the wrist_camera (log: /tmp/clean_sweep_wrist_camera.log)
+== starting wrist/litter_detector (log: /tmp/clean_sweep_wrist_detector.log)
+== manipulation: demo_pick
+Target: id=1 bottle width=0.137 height=0.155, at (0.130, -0.781) in base_link
+[INFO] [1796160709.231984697] [clean_sweep_demo_pick]: align: facing the object (-80.6 deg), driving 0.409 m
+[INFO] [1796160717.059117973] [clean_sweep_demo_pick]: align: rotating base 90.0 deg
+refine failed (not seen up close; it may have been a false positive)
+[INFO] [1796160722.951940945] [clean_sweep_demo_pick]: align: rotating base -0.9 deg
+[INFO] [1796160723.592551186] [clean_sweep_demo_pick]: pick attempt 1/1 (top): {'drive_x': 3.0507728288053926e-11, 'arm_ext': 0.24548171132569174, 'lift': 0.21369243739288163, 'clamped': False}
+[WARN] [1796160728.218495440] [clean_sweep_demo_pick]: wrist camera: no detections under the gripper, keeping the estimate
+[WARN] [1796160732.224675875] [clean_sweep_demo_pick]: wrist camera: no detections under the gripper, keeping the estimate
+[INFO] [1796160733.686247863] [clean_sweep_demo_pick]: pick: closing with the gripper at (-0.021, -0.368, 0.094), aim (-0.021, -0.368, 0.077) in base_link
+[INFO] [1796160741.851361844] [clean_sweep_demo_pick]: grasp check: finger=-0.084 effort=-19.3 holding=False
+[WARN] [1796160744.320221528] [clean_sweep_demo_pick]: pick: pickup could not be verified; gripper left closed for inspection
+RESULT: GRASP_UNCERTAIN after 1 attempt(s). pickup could not be verified; gripper left closed for inspection
+pickup could not be verified; gripper left closed for inspection
+Exception in thread Thread-1 (spin):
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 298, in spin
+    self.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 828, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 820, in _spin_once_impl
+    self._executor.submit(handler)
+  File "/usr/lib/python3.10/concurrent/futures/thread.py", line 169, in submit
+    raise RuntimeError('cannot schedule new futures after '
+RuntimeError: cannot schedule new futures after interpreter shutdown
+sys:1: RuntimeWarning: coroutine 'Executor._make_handler.<locals>.handler' was never awaited
+RuntimeWarning: Enable tracemalloc to get the object allocation traceback
+[ros2run]: Process exited with failure 1
