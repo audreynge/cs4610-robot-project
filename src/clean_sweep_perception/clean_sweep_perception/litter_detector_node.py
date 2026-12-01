@@ -26,6 +26,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image
 
 from clean_sweep_perception.debug_view import draw_debug
+from clean_sweep_perception.depth_blobs import BlobParams
 from clean_sweep_perception.geometry import CameraModel, LocalizerParams
 from clean_sweep_perception.models import DEFAULT_CONFIDENCE, YoloClassifier, YoloDetector
 from clean_sweep_perception.pipeline import LitterPerception
@@ -46,6 +47,8 @@ PARAMETER_DEFAULTS = {
     "image_rotation": "cw90",  # how to turn the raw head image upright
     "top_down": False,  # camera looks straight down (wrist camera): it can't see objects' bottoms
     "min_depth": LocalizerParams.min_depth,  # m; ignore closer depth (D435i 0.2, D405 0.07)
+    "use_depth_blobs": False,  # model found nothing: use raised blobs in the depth image (wrist camera)
+    "blob_max_height": BlobParams.max_height,  # m; taller than this is not litter (the gripper, a wall)
     "max_rate": 3.0,  # Hz; the litter doesn't move, so spare the CPU
 }
 
@@ -62,7 +65,10 @@ class LitterDetectorNode(Node):
         classifier = YoloClassifier(p["classifier_model"]) if p["classifier_model"] else None
         self._perception = LitterPerception(detector, classifier, p["image_rotation"],
                                             localizer_params=LocalizerParams(min_depth=p["min_depth"]),
-                                            top_down=p["top_down"])
+                                            top_down=p["top_down"],
+                                            blob_params=BlobParams(max_height=p["blob_max_height"],
+                                                                   min_depth=p["min_depth"])
+                                            if p["use_depth_blobs"] else None)
         self._base_frame = p["base_frame"]
         self._output_frame = p["output_frame"]
         self._min_period = 1.0 / p["max_rate"]

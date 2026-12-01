@@ -39,6 +39,7 @@ class StretchControl:
         self.io = io
         self.grasp_mode = grasp_mode
         self._base_moves = []   # (joint, amount) of each base move, so return_to_start can undo them
+        self.last_pick = {}     # what the latest pick did, for demo_pick's per-pick log
 
     # ------------------------------------------------------------ logging
     def _info(self, msg):
@@ -175,6 +176,7 @@ class StretchControl:
         holding = G.is_holding_object(pos, g["empty_closed_finger"], g["holding_tolerance"],
                                       finger_effort=eff, min_effort=g["min_holding_effort"])
         self._info(f"grasp check: finger={pos:.3f} effort={eff:.1f} holding={holding}")
+        self.last_pick["grasp_check"] = {"finger": pos, "effort": eff, "holding": holding}
         return holding
 
     # ---------------------------------------------------------- picking
@@ -202,6 +204,8 @@ class StretchControl:
             self._info("wrist camera: not running (no images), keeping the head camera's estimate")
             return obj
         match = G.nearest_xy(seen, obj[:2], C.WRIST_MATCH_RADIUS)
+        self.last_pick["wrist_detections"] = len(seen)
+        self.last_pick["wrist_matched"] = match is not None
         if match is None:
             if seen:
                 near = min(seen, key=lambda p: math.dist(p[:2], obj[:2]))
@@ -342,6 +346,7 @@ class StretchControl:
 
         Returns {"result": <code>, "attempts": n, "reach": dict | None, "message": str}.
         """
+        self.last_pick = {}
         g = C.GRIPPER
         if object_width > g["max_open"]:
             msg = f"object width {object_width:.3f} m > gripper max {g['max_open']:.3f} m"
@@ -399,6 +404,7 @@ class StretchControl:
             # squeeze, can look empty while holding. Checking before the lift too made the
             # pick drop objects it had lifted fine.
             g_now = self.grasp_center_in_base()
+            self.last_pick["closing"] = {"gripper": g_now, "aim": obj, "attempt": attempt}
             self._info("pick: closing with the gripper at ({:.3f}, {:.3f}, {:.3f}), aim ({:.3f}, "
                        "{:.3f}, {:.3f}) in base_link".format(*g_now, *obj))
             if not self.close_gripper():

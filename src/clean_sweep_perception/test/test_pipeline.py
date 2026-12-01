@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from clean_sweep_perception.depth_blobs import BlobParams
 from clean_sweep_perception.geometry import Box, LocalizerParams, Transform
 from clean_sweep_perception.image_rotation import rotate_upright
 from clean_sweep_perception.pipeline import LitterPerception
@@ -122,3 +123,47 @@ def test_top_down_camera_accepts_an_object_held_up_in_the_gripper():
     [(_, loc)] = LitterPerception(MaskDetector(), None, "none", localizer_params=d405,
                                   top_down=True).process(color, depth, CAMERA, pose).accepted
     assert loc.height > 0.4   # measures tall: the pick reads that as "in the gripper"
+
+
+BLOBS = BlobParams(max_depth=4.0)  # the test camera is 1.6 m from the can; the wrist camera is within 0.5 m
+
+
+class NothingDetector:
+    def detect(self, image):
+        return []
+
+
+def test_depth_blob_fallback_finds_an_object_the_model_missed():
+    pose = head_camera()
+    can = can_at(1.1, 0.1)
+    color, depth = raw_frame(pose, [can])
+
+    result = LitterPerception(NothingDetector(), None, "none", blob_params=BLOBS).process(
+        color, depth, CAMERA, pose)
+
+    [(detection, loc)] = result.accepted
+    assert detection.label is None
+    np.testing.assert_allclose(loc.position[:2], [1.1, 0.1], atol=0.03)
+
+
+def test_depth_blob_fallback_ignores_an_empty_floor_and_a_too_tall_thing():
+    pose = head_camera()
+    pipeline = LitterPerception(NothingDetector(), None, "none", blob_params=BLOBS)
+    color, depth = raw_frame(pose, [])
+    assert not pipeline.process(color, depth, CAMERA, pose).accepted
+    tall = can_at(1.1, 0.1, height=0.6)
+    color, depth = raw_frame(pose, [tall])
+    assert not pipeline.process(color, depth, CAMERA, pose).accepted
+
+
+def test_model_detections_win_over_blobs():
+    pose = head_camera()
+    color, depth = raw_frame(pose, [can_at(1.1, 0.1)])
+    result = LitterPerception(MaskDetector(), RecordingClassifier("can"), "none",
+                              blob_params=BLOBS).process(color, depth, CAMERA, pose)
+    assert [d.label for d, _ in result.accepted] == ["can"]
+
+
+def test_depth_blobs_need_an_upright_camera():
+    with pytest.raises(ValueError):
+        LitterPerception(NothingDetector(), None, "cw90", blob_params=BLOBS)

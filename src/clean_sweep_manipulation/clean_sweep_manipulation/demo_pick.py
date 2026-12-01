@@ -15,12 +15,15 @@ Target typed in: object center ON THE FLOOR, in `frame` (default base_link), plu
     ros2 run clean_sweep_manipulation demo_pick --ros-args \
         -p x:=0.0 -p y:=-0.55 -p z:=0.0 -p width:=0.066 -p height:=0.12
 
+Every perception pick appends a line to robot_logs/picks.jsonl (-p pick_log:=, -p note:="hit").
+
 align_base defaults to true here (manipulation turns/drives the base itself);
 pass -p align_base:=false once navigation does the final approach.
 At the end it undoes its own base moves (alignment turn, bin-drop back-up) so it ends
 where it started; pass -p return_to_start:=false to stay put.
 """
 
+import json
 import math
 import time
 
@@ -32,6 +35,20 @@ from clean_sweep_manipulation.stretch_control import RobotRunstopped
 def _param(node, name, default):
     p = node.get_parameter_or(name, None)
     return default if p is None or p.value is None else p.value
+
+
+def _record_pick(path, robot, litter, far, refined, out, note):
+    """One JSON line per pick: the estimate, where the gripper closed, and how it went.
+
+    Compare the aim and gripper positions across picks to see a consistent miss (then set
+    CLEAN_SWEEP_AIM_FORWARD / _OUT). `-p note:=...` adds your own verdict, e.g. "hit".
+    """
+    line = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "label": litter.label,
+            "width": litter.width, "height": litter.height, "far_base": far, "refined": refined,
+            "result": out["result"], "attempts": out["attempts"], "message": out["message"],
+            "note": note, **robot.last_pick}
+    with open(path, "a") as f:
+        f.write(json.dumps(line, default=float) + "\n")
 
 
 def _nearest_by_base_distance(robot, objs):
@@ -163,10 +180,13 @@ def _run(robot):
         # A missed grasp often pushes the object (paper especially), so each try re-measures
         # it and lines up again instead of grabbing at the old spot.
         tries = int(_param(node, "attempts", C.DEFAULT_RETRIES + 1))
+        refined = False
         for attempt in range(1, tries + 1):
             settled = False
             if align:
+                before = litter
                 litter, settled = _approach_and_refine(robot, litter)
+                refined = refined or litter is not before
             # Settled: grasp from here with the arm only (a blind base move would undo the
             # measurement). Otherwise let the pick line up the base itself.
             out = robot.pick_litter(litter, retries=0, align_base=align and not settled)
@@ -174,6 +194,8 @@ def _run(robot):
             if out["result"] != robot.GRASP_FAILED or attempt == tries:
                 break
             print(f"attempt {attempt}/{tries} missed: re-measuring the object (it may have moved)")
+        _record_pick(_param(node, "pick_log", "robot_logs/picks.jsonl"), robot, litter, far, refined,
+                     out, _param(node, "note", ""))
     else:
         frame = _param(node, "frame", "base_link")
         point = (float(_param(node, "x", 0.0)), float(_param(node, "y", -0.55)),

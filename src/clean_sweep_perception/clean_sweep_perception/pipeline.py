@@ -12,10 +12,14 @@ from typing import Protocol
 import numpy as np
 
 from clean_sweep_perception.checks import rejection_reason
+from clean_sweep_perception.depth_blobs import BlobParams, find_blobs
 from clean_sweep_perception.geometry import (
     Box, CameraModel, Localization, LocalizerParams, Transform, localize,
 )
 from clean_sweep_perception.image_rotation import box_to_raw, rotate_upright
+
+
+BLOB_CONFIDENCE = 0.5  # reported for a depth blob, which has no model score
 
 
 class Detector(Protocol):
@@ -45,21 +49,30 @@ class FrameResult:
 class LitterPerception:
     def __init__(self, detector: Detector, classifier: Classifier | None, rotation: str,
                  crop_padding: float = 0.1, localizer_params: LocalizerParams = LocalizerParams(),
-                 top_down: bool = False):
+                 top_down: bool = False, blob_params: BlobParams | None = None):
         """`crop_padding` must match the classifier dataset build (--pad, default 0.1).
-        `top_down`: the camera looks straight down (see checks.rejection_reason)."""
+        `top_down`: the camera looks straight down (see checks.rejection_reason).
+        `blob_params`: when the model finds nothing, fall back to raised blobs in the depth
+        image (see depth_blobs). Needs rotation "none", so the blob boxes are already raw."""
+        if blob_params is not None and rotation != "none":
+            raise ValueError("depth blobs need image_rotation 'none'")
         self._detector = detector
         self._classifier = classifier
         self._rotation = rotation
         self._crop_padding = crop_padding
         self._localizer_params = localizer_params
         self._top_down = top_down
+        self._blob_params = blob_params
 
     def process(self, color_bgr: np.ndarray, depth_m: np.ndarray, camera: CameraModel,
                 camera_to_base: Transform) -> FrameResult:
         upright = rotate_upright(color_bgr, self._rotation)
         accepted, rejected = [], []
-        for box, confidence, label, label_confidence in self.detect_and_label(upright):
+        found = self.detect_and_label(upright)
+        if not found and self._blob_params is not None:
+            blobs = find_blobs(depth_m, camera, camera_to_base, self._blob_params)
+            found = [(box, BLOB_CONFIDENCE, None, 0.0) for box in blobs]
+        for box, confidence, label, label_confidence in found:
             detection = Detection(box, box_to_raw(box, self._rotation, color_bgr.shape),
                                   confidence, label, label_confidence)
             localization = localize(detection.raw_box, depth_m, camera, camera_to_base,
