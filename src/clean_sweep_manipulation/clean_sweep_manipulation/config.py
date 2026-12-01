@@ -72,6 +72,11 @@ GRASP_Z_OFFSET = 0.0        # extra height on top of the above (m), CALIBRATE
 REACH_CORRECTION_MIN = 0.005  # arm out: correct the gripper if it's further than this off (m)
 REACH_X_TOLERANCE = 0.03    # object may be this far ahead/behind the arm line (m)
 MIN_SIDE_DISTANCE = 0.0     # object must be at least this far out from the retracted gripper (m)
+# When the base has to drive closer, park with the object this far out from the retracted
+# gripper (m), i.e. this much arm extension. Mid-reach (0.26) put it about 0.38 m to the side,
+# where the head looks so steeply down that the detector found nothing (2026-12-01, both
+# robots); it detects reliably from 0.65 m+. Further out keeps the close-up re-measure working.
+APPROACH_SIDE_DISTANCE = 0.40
 # Wrist (gripper) camera, dex wrist only: run.sh runs a second litter_detector on it, publishing
 # in base_link. Top grasps use it to center over the object before lowering, and after lifting
 # to check the object isn't still on the floor. No messages on the topic -> both are skipped.

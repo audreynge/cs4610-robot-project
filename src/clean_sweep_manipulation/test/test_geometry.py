@@ -104,6 +104,11 @@ def test_approach_drive_only_when_out_of_reach():
     assert close(g.approach_drive((0.1, 0.0), -0.25, 0.0, 0.52), -0.41)  # behind the gripper
 
 
+def test_approach_drive_parks_at_target_side():
+    assert close(g.approach_drive((1.0, 0.0), -0.25, 0.0, 0.52, target_side=0.40), 0.35)
+    assert close(g.approach_drive((1.0, 0.0), -0.25, 0.0, 0.52, target_side=0.9), 0.23)  # clamped
+
+
 def test_nearest_xy():
     pts = [(1.0, 0.0, 0.0, 0.1), (0.05, 0.02, 0.0, 0.1)]
     assert g.nearest_xy(pts, (0.0, 0.0), 0.1) == pts[1]

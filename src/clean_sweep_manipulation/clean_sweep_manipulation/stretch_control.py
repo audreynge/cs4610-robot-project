@@ -252,7 +252,8 @@ class StretchControl:
         """
         obj = obj_base
         drive = G.approach_drive(obj[:2], self.grasp_center_in_base()[1],
-                                 C.MIN_SIDE_DISTANCE, self._max_side_reach())
+                                 C.MIN_SIDE_DISTANCE, self._max_side_reach(),
+                                 target_side=C.APPROACH_SIDE_DISTANCE)
         if drive:
             # Out of reach from here (too far, or too close): face it and drive first.
             face = math.atan2(obj[1], obj[0])
