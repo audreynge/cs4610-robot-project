@@ -333,8 +333,9 @@ class StretchControl:
             self._warn(f"pick: {msg}, skipping")
             return {"result": self.TOO_LARGE, "attempts": 0, "reach": None, "message": msg}
 
-        self.position_mode()
-        self.travel_pose()
+        if not self.position_mode() or not self.travel_pose():
+            return {"result": self.ERROR, "attempts": 0, "reach": None,
+                    "message": "could not prepare Stretch for pickup"}
 
         target_z = G.grasp_height(floor_point_base[2], object_height, C.GRASP_HEIGHT_FRACTION,
                                   C.GRASP_MIN_HEIGHT, C.GRASP_Z_OFFSET)
@@ -385,10 +386,16 @@ class StretchControl:
             g_now = self.grasp_center_in_base()
             self._info("pick: closing with the gripper at ({:.3f}, {:.3f}, {:.3f}), aim ({:.3f}, "
                        "{:.3f}, {:.3f}) in base_link".format(*g_now, *obj))
-            self.close_gripper()
+            if not self.close_gripper():
+                return {"result": self.ERROR, "attempts": attempt, "reach": reach,
+                        "message": "gripper close failed"}
             self.io.sleep(C.GRASP_SETTLE_S)
-            self.set_lift(C.SAFE_LIFT)
-            self.close_gripper()
+            if not self.set_lift(C.SAFE_LIFT):
+                return {"result": self.ERROR, "attempts": attempt, "reach": reach,
+                        "message": "pickup lift failed; gripper left closed"}
+            if not self.close_gripper():
+                return {"result": self.ERROR, "attempts": attempt, "reach": reach,
+                        "message": "post-lift squeeze failed; gripper left closed"}
             self.io.sleep(C.GRASP_SETTLE_S)
             wrist = self.wrist_sees_it_held(obj, object_height) if self.grasp_mode == "top" else None
             if wrist is False:
@@ -419,15 +426,24 @@ class StretchControl:
         """Bin on the arm side: drive `backup` m backward, raise above the rim,
         reach over, open, come back, then confirm the gripper is empty.
 
-        The empty check closes the gripper after retracting: open fingers can't tell
-        whether something is stuck between them, but closed fingers can.
-        Returns True if the object was released.
+        Require evidence of a payload immediately before opening and an empty
+        gripper afterward. Returns False if either check or a motion fails.
         """
         if not self.position_mode() or (backup > 0 and not self.drive_base(-backup)):
             return False
         if not (self.set_lift(lift) and self.set_arm(arm)):
             self.retract_arm()
             return False
+        holding = self.close_gripper()
+        if holding:
+            self.io.sleep(C.GRASP_SETTLE_S)
+            holding = self.is_holding()
+        if not holding:
+            self._warn("drop: no payload confirmed; gripper left closed")
+            if self.retract_arm():
+                self.set_lift(C.SAFE_LIFT)
+            return False
+
         opened = self.open_gripper()
         if not opened:
             self.retract_arm()
@@ -439,8 +455,8 @@ class StretchControl:
         released = not self.is_holding()
         if not released:
             self._warn("drop: object still in the gripper (did not fall out)")
-        self.set_lift(C.SAFE_LIFT)
-        return released
+        restored_lift = self.set_lift(C.SAFE_LIFT)
+        return released and restored_lift
 
 
 def _clamp(v, limits):

@@ -101,7 +101,32 @@ item beside the arm, switches the driver back to position mode, and refines the
 detection before each arm-only attempt. After a verified grasp it retracts,
 navigates to the selected bin, and drops without the demo's backup move.
 When a sweep finds nothing it advances to the next configured search pose.
-It skips failed grasps and stops on navigation or delivery errors.
+It skips confirmed grasp misses and stops on uncertain grasps, failed pickup
+motions, navigation errors, or an unverified delivery. Bin delivery requires
+evidence of a payload before opening and an empty gripper afterward. Very
+light items may fail the pre-release effort check and need operator inspection.
+The demo score should use items actually observed in the bin.
+
+The mission waits for a fresh `/litter/detections` message in `map` or `odom`
+before commanding motion. If startup times out, check actual messages from the
+head camera's color, aligned depth, and camera info topics, plus timestamped
+camera TF. A published detection frame can be empty when no litter is visible.
+For a dex wrist, set `CLEAN_SWEEP_DEX_WRIST=1` and check the wrist detector
+separately before testing light objects.
+
+For a simulator with a ready Stretch driver and localized Nav2, launch the
+ground-truth stub in place of the cameras, detector, and registry. Place the
+simulated objects at the coordinates in the stub's scene file. Run the mission
+directly so the robot runner does not start the camera stack:
+
+```bash
+ros2 launch clean_sweep_perception ground_truth_stub.launch.py
+CLEAN_SWEEP_PLATFORM=sim ros2 run clean_sweep_manipulation mission --ros-args \
+  --params-file /absolute/path/to/mission.yaml
+```
+
+The stub supplies scan, refinement, and lifecycle services from fixed scene
+coordinates. Use real perception to rehearse detection and head motion.
 
 Start with one item and one bin. Confirm localization, item alignment and bin
 drop, then try an obstructed path, Ctrl-C during travel, and a multi-item run.
