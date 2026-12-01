@@ -113,6 +113,12 @@ class LitterDetectorNode(Node):
         depth_m = image_to_numpy(depth.encoding, depth.height, depth.width, depth.step, depth.data)
         camera = CameraModel(fx=info.k[0], fy=info.k[4], cx=info.k[2], cy=info.k[5])
         result = self._perception.process(color_bgr, depth_m, camera, camera_to_base)
+        # What the detector saw, without needing a screen for litter/debug_image.
+        summary = f"{len(result.accepted)} accepted, {len(result.rejected)} rejected"
+        if result.rejected:
+            summary += ": " + "; ".join(
+                f"{d.label or 'litter'} {d.confidence:.2f} {reason}" for d, reason in result.rejected)
+        self.get_logger().info(summary, throttle_duration_sec=2.0)
 
         out = LitterObjectArray()
         out.header.stamp = color.header.stamp

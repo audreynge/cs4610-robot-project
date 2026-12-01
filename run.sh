@@ -121,6 +121,8 @@ run_manipulation() {
   echo "== building the workspace"
   colcon build
   set +u; source install/setup.bash; set -u  # ROS setup scripts read unset variables
+  # Print the demo's output (and its y/N prompts) right away, even when piped into tee.
+  export PYTHONUNBUFFERED=1
 
   # broadcast_odom_tf: perception reports litter in odom, so base_link -> odom must exist.
   start_unless_running stretch_driver stretch_driver \
