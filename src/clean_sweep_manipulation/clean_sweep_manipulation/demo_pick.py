@@ -1,8 +1,9 @@
 """Pick one object, then (optionally) test the bin drop.
 
-Target from perception (or its ground-truth stub in sim): points the head at the floor
-on the arm side (-p head_pan:=, -p head_tilt:= in rad), waits up to detect_timeout s for
-a CONFIRMED object from litter/detect, and picks the nearest. With align_base it first
+Target from perception: sweeps the head across the floor with litter/scan (repeating for up
+to detect_timeout s until something is CONFIRMED) and picks the nearest. Without that service
+(the ground-truth stub in sim) it points the head at the arm side (-p head_pan:=,
+-p head_tilt:= in rad) and polls litter/detect instead. With align_base it first
 drives up to it, re-measuring with litter/refine after every base move (wheels slip), then
 grasps with the arm alone. It does that again before each retry (-p attempts:=, default 3),
 since a miss can push the object.
@@ -32,6 +33,47 @@ def _param(node, name, default):
     return default if p is None or p.value is None else p.value
 
 
+def _nearest_by_base_distance(robot, objs):
+    def dist(o):
+        p = robot.to_base_frame((o.position.point.x, o.position.point.y, o.position.point.z),
+                                o.position.header.frame_id)
+        return math.hypot(p[0], p[1])
+
+    return min(objs, key=dist)
+
+
+def _scan_for_litter(robot, scan, timeout_s):
+    """Sweep the head with litter/scan, repeating until something is CONFIRMED."""
+    from clean_sweep_interfaces.msg import LitterObject
+    from clean_sweep_interfaces.srv import ScanForLitter
+
+    deadline = time.monotonic() + timeout_s
+    while True:
+        print("sweeping the head to look for litter...")
+        res = _wait(scan.call_async(ScanForLitter.Request(fresh_only=True)), 60.0)
+        if res is None or not res.success:
+            raise RuntimeError(f"litter scan failed: {res.message if res else 'timed out'}")
+        objs = [o for o in res.objects if o.state == LitterObject.STATE_CONFIRMED]
+        if objs:
+            return _nearest_by_base_distance(robot, objs)
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"no CONFIRMED litter after {timeout_s:.0f} s of scanning")
+
+
+def _find_litter(robot, node, timeout_s):
+    """Nearest CONFIRMED litter: head sweep if litter/scan exists, else fixed look + poll."""
+    from clean_sweep_interfaces.srv import ScanForLitter
+
+    scan = node.create_client(ScanForLitter, "litter/scan")
+    if scan.wait_for_service(timeout_sec=5.0):
+        return _scan_for_litter(robot, scan, timeout_s)
+    print("litter/scan not available (sim stub?): looking at the arm side instead")
+    # Look down at the floor on the arm side (pan negative = right, tilt negative = down).
+    robot.set_head(pan=float(_param(node, "head_pan", -math.pi / 2)),
+                   tilt=float(_param(node, "head_tilt", -1.0)))
+    return _nearest_confirmed(robot, timeout_s)
+
+
 def _nearest_confirmed(robot, timeout_s=60.0):
     """Poll litter/detect until something is CONFIRMED (the registry needs a few frames)."""
     from clean_sweep_interfaces.msg import LitterObject
@@ -56,12 +98,7 @@ def _nearest_confirmed(robot, timeout_s=60.0):
                                f"({len(found)} tracked). Is it in the camera's view?")
         time.sleep(1.0)
 
-    def dist(o):
-        p = robot.to_base_frame((o.position.point.x, o.position.point.y, o.position.point.z),
-                                o.position.header.frame_id)
-        return math.hypot(p[0], p[1])
-
-    return min(objs, key=dist)
+    return _nearest_by_base_distance(robot, objs)
 
 
 def _base_point(robot, litter):
@@ -107,11 +144,8 @@ def main():
     align = bool(_param(node, "align_base", True))
 
     if _param(node, "source", "manual") == "perception":
-        # Look down at the floor on the arm side (pan negative = right, tilt negative = down).
         robot.travel_pose()
-        robot.set_head(pan=float(_param(node, "head_pan", -math.pi / 2)),
-                       tilt=float(_param(node, "head_tilt", -1.0)))
-        litter = _nearest_confirmed(robot, float(_param(node, "detect_timeout", 60.0)))
+        litter = _find_litter(robot, node, float(_param(node, "detect_timeout", 60.0)))
         far = _base_point(robot, litter)
         print(f"Target: id={litter.id} {litter.label} width={litter.width:.3f} "
               f"height={litter.height:.3f}, at ({far[0]:.3f}, {far[1]:.3f}) in base_link")
