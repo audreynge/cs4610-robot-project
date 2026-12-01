@@ -93,6 +93,10 @@ class RosStretchIO:
                     self.log("warn", f"wrist detections in {msg.header.frame_id!r}, "
                                      f"expected {C.BASE_FRAME!r}: ignoring them")
                     return None
+                no_depth = sum(1 for o in msg.objects if not o.depth_valid)
+                if no_depth:
+                    self.log("info", f"wrist camera: ignoring {no_depth} detection(s) "
+                                     f"without valid depth")
                 return [(o.position.point.x, o.position.point.y, o.position.point.z, o.height)
                         for o in msg.objects if o.depth_valid]
             time.sleep(0.05)

@@ -194,7 +194,14 @@ class StretchControl:
             return obj
         match = G.nearest_xy(seen, obj[:2], C.WRIST_MATCH_RADIUS)
         if match is None:
-            self._warn("wrist camera: object not seen under the gripper, keeping the estimate")
+            if seen:
+                near = min(seen, key=lambda p: math.dist(p[:2], obj[:2]))
+                self._warn(f"wrist camera: {len(seen)} detection(s), nearest "
+                           f"{math.dist(near[:2], obj[:2]) * 100:.1f} cm from the aim at "
+                           f"({near[0]:.3f}, {near[1]:.3f}) (match radius "
+                           f"{C.WRIST_MATCH_RADIUS * 100:.0f} cm), keeping the estimate")
+            else:
+                self._warn("wrist camera: no detections under the gripper, keeping the estimate")
             return obj
         offset = math.dist(match[:2], obj[:2])
         if offset < C.WRIST_CENTER_TOLERANCE:
