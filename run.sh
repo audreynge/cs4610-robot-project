@@ -110,7 +110,18 @@ build_and_source() {
 # start_driver: stretch_driver; broadcast_odom_tf because perception reports litter in odom,
 # so base_link -> odom must exist.
 start_driver() {
-  node_running stretch_driver && echo "== reusing the running stretch_driver; if moves time out (error -4), restart it"
+  if node_running stretch_driver; then
+    echo "== reusing the running stretch_driver; if moves time out (error -4), restart it"
+    # A driver started by hand (e.g. to clear the runstop) has broadcast_odom_tf off, so
+    # perception logs "odom does not exist" and every head move times out.
+    local tf
+    tf=$(timeout 8 ros2 run tf2_ros tf2_echo odom base_link 2>&1 || true)
+    if [[ $tf != *Translation* ]]; then
+      echo "The running stretch_driver doesn't publish odom -> base_link (started without" >&2
+      echo "broadcast_odom_tf:=True?). Stop it (Ctrl+C in its terminal) and run this again." >&2
+      exit 1
+    fi
+  fi
   start_unless_running stretch_driver stretch_driver \
     ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
 }
