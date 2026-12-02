@@ -54,7 +54,7 @@ class Mission:
         return client
 
     @staticmethod
-    def _call(client, request, timeout=60.0):
+    def _call(client, request, timeout=120.0):  # a head scan waits for slow detector frames
         result = _wait(client.call_async(request), timeout)
         if result is None:
             raise RuntimeError(f"{client.srv_name} timed out")

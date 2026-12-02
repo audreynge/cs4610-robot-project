@@ -50,7 +50,7 @@ class Look:
 
     position: np.ndarray  # where the object was believed to be
     started: float  # monotonic time the head started moving
-    observations: list[Observation]  # every detection received after the head settled
+    observations: list[Observation]  # every detection in an image taken after the head settled
 
 
 STATE_COLORS = {  # RGBA per state for RViz
@@ -71,7 +71,11 @@ class LitterRegistryNode(Node):
             "head_action": "/stretch_controller/follow_joint_trajectory",
             "scan_pans": [-2.4, -1.6, -0.8, 0.0, 0.8],  # rad
             "scan_tilt": -0.75,  # rad, negative looks down
-            "dwell": 1.5,  # s to let the detector look after each head move
+            "dwell": 1.5,  # s to wait at least after each head move
+            # The INT8 detector takes ~2.4 s a frame on the robot, so a fixed dwell only ever
+            # saw images taken while the head was still moving. Each look now also waits (up to
+            # this long) for frames taken after the head stopped.
+            "look_timeout": 10.0,  # s
             "match_radius": RegistryParams.match_radius,
             "confirm_sightings": RegistryParams.confirm_sightings,
             "forget_after": RegistryParams.forget_after,
@@ -89,8 +93,10 @@ class LitterRegistryNode(Node):
         self._bins = BinRules.from_yaml(p["bins_file"] or os.path.join(
             get_package_share_directory("clean_sweep_perception"), "config", "bins.yaml"))
         self._lock = threading.Lock()
-        self._recent: deque[tuple[float, Observation]] = deque(maxlen=500)  # (receive time, obs)
-        self._frame_times: deque[float] = deque(maxlen=200)  # receive time of every detections message
+        # Keyed by the image's timestamp (ROS time, ns), not when the detections arrived: the
+        # detector lags the camera by a frame's processing time.
+        self._recent: deque[tuple[int, Observation]] = deque(maxlen=500)  # (image time, obs)
+        self._frame_times: deque[int] = deque(maxlen=200)  # image time of every detections message
         self._head_lock = threading.Lock()  # one head-moving request at a time
 
         self._tf_buffer = tf2_ros.Buffer()
@@ -125,6 +131,7 @@ class LitterRegistryNode(Node):
                                    f"expected {self._p['frame']!r}", throttle_duration_sec=10.0)
             return
         now = time.monotonic()
+        taken = Time.from_msg(msg.header.stamp).nanoseconds
         observations = [Observation(
             position=np.array([d.position.point.x, d.position.point.y, d.position.point.z]),
             width=d.width, height=d.height, depth_valid=d.depth_valid,
@@ -133,17 +140,30 @@ class LitterRegistryNode(Node):
         ) for d in msg.objects]
         with self._lock:
             self._registry.update(observations, now)
-            self._recent.extend((now, o) for o in observations)
-            self._frame_times.append(now)
+            self._recent.extend((taken, o) for o in observations)
+            self._frame_times.append(taken)
 
-    def _observations_since(self, since: float) -> list[Observation]:
-        with self._lock:
-            return [o for t, o in self._recent if t >= since]
+    def _now_ns(self) -> int:
+        return self.get_clock().now().nanoseconds
 
-    def _frames_since(self, since: float) -> int:
-        """Detector messages (including empty ones) received since `since`."""
+    def _observations_since(self, since_ns: int) -> list[Observation]:
+        """Detections in images taken at or after `since_ns` (ROS time)."""
         with self._lock:
-            return sum(t >= since for t in self._frame_times)
+            return [o for t, o in self._recent if t >= since_ns]
+
+    def _frames_since(self, since_ns: int) -> int:
+        """Detector messages (including empty ones) for images taken at or after `since_ns`."""
+        with self._lock:
+            return sum(t >= since_ns for t in self._frame_times)
+
+    def _wait_for_frames(self, since_ns: int, count: int) -> int:
+        """Wait `dwell`, then until `count` frames taken since `since_ns` have been processed
+        (at most `look_timeout`). Returns how many there are."""
+        time.sleep(self._p["dwell"])
+        deadline = time.monotonic() + self._p["look_timeout"]
+        while self._frames_since(since_ns) < count and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return self._frames_since(since_ns)
 
     # --- outputs --------------------------------------------------------------------------
 
@@ -219,16 +239,17 @@ class LitterRegistryNode(Node):
             return response
         try:
             started = time.monotonic()
+            started_ns = self._now_ns()
             failed = []
             for pan in self._p["scan_pans"]:
                 if self._head.move(pan, self._p["scan_tilt"]):
-                    time.sleep(self._p["dwell"])
+                    self._wait_for_frames(self._now_ns(), 1)
                 else:
                     failed.append(pan)  # keep going: the other angles may still see something
             if len(failed) == len(self._p["scan_pans"]):
                 response.success, response.message = False, "every head move failed; is the robot runstopped?"
             else:
-                response.success = self._frames_since(started) >= self._p["min_frames"]
+                response.success = self._frames_since(started_ns) >= self._p["min_frames"]
                 if not response.success:
                     response.message = "no detector frames arrived during the scan; is litter_detector running?"
                 elif failed:
@@ -240,7 +261,8 @@ class LitterRegistryNode(Node):
         return response
 
     def _look_at_object(self, object_id: int) -> tuple[Look | None, str]:
-        """Point the head at a tracked object and wait `dwell` (None plus an error on failure)."""
+        """Point the head at a tracked object and wait for frames taken from there (None plus an
+        error on failure)."""
         with self._lock:
             obj = self._registry.get(object_id)
             position = None if obj is None else obj.position.copy()
@@ -260,15 +282,18 @@ class LitterRegistryNode(Node):
             started = time.monotonic()
             if not self._head.move(pan, tilt):
                 return None, "head move failed"
-            settled = time.monotonic()
-            time.sleep(self._p["dwell"])
+            settled = self._now_ns()
+            frames = self._wait_for_frames(settled, self._p["min_frames"])
         finally:
             self._head_lock.release()
 
-        frames = self._frames_since(settled)
         if frames < self._p["min_frames"]:
-            return None, (f"only {frames} detector frames arrived while looking "
-                          f"(need {self._p['min_frames']}); is litter_detector running?")
+            with self._lock:
+                last = self._frame_times[-1] if self._frame_times else None
+            lag = "none received" if last is None else f"newest image {(settled - last) / 1e9:+.1f} s before the head settled"
+            return None, (f"only {frames} detector frames taken after the head settled within "
+                          f"{self._p['dwell'] + self._p['look_timeout']:.0f} s (need "
+                          f"{self._p['min_frames']}; {lag}); is litter_detector running?")
         return Look(position, started, self._observations_since(settled)), ""
 
     def _on_refine(self, request, response):
@@ -285,8 +310,16 @@ class LitterRegistryNode(Node):
                 return response
             response.object = self._to_msg(obj, self.get_clock().now().to_msg())
         response.success = used > 0
-        response.message = (f"re-estimated from {used} close-range detections" if used
-                            else "not seen up close; it may have been a false positive")
+        if used:
+            response.message = f"re-estimated from {used} close-range detections"
+        else:
+            # Say what the head did see, to tell "detector found nothing" from "found it, too far off".
+            near = min((float(np.linalg.norm(o.position[:2] - look.position[:2]))
+                        for o in look.observations), default=None)
+            seen = ("no detections at all" if near is None else
+                    f"{len(look.observations)} detection(s), nearest {near * 100:.0f} cm from the "
+                    f"estimate (refine_radius {self._p['refine_radius'] * 100:.0f} cm)")
+            response.message = f"not seen up close: {seen}; it may have been a false positive"
         return response
 
     def _on_verify_pickup(self, request, response):

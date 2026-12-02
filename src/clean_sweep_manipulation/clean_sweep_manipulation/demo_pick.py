@@ -68,7 +68,7 @@ def _scan_for_litter(robot, scan, timeout_s):
     deadline = time.monotonic() + timeout_s
     while True:
         print("sweeping the head to look for litter...")
-        res = _wait(scan.call_async(ScanForLitter.Request(fresh_only=True)), 60.0)
+        res = _wait(scan.call_async(ScanForLitter.Request(fresh_only=True)), 120.0)
         if res is None or not res.success:
             raise RuntimeError(f"litter scan failed: {res.message if res else 'timed out'}")
         objs = [o for o in res.objects if o.state == LitterObject.STATE_CONFIRMED]
@@ -140,7 +140,7 @@ def _approach_and_refine(robot, litter):
     latest = [litter]
 
     def measure():
-        res = _wait(client.call_async(RefineLitter.Request(id=litter.id)), 30.0)
+        res = _wait(client.call_async(RefineLitter.Request(id=litter.id)), 45.0)
         if res is None or not res.success:
             print(f"refine failed ({res.message if res else 'timed out'})")
             return None
