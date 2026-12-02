@@ -26,6 +26,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image
 
 from clean_sweep_perception.debug_view import draw_debug
+from clean_sweep_perception.snapshots import SnapshotSaver
 from clean_sweep_perception.depth_blobs import BlobParams
 from clean_sweep_perception.geometry import CameraModel, LocalizerParams
 from clean_sweep_perception.models import DEFAULT_CONFIDENCE, YoloClassifier, YoloDetector
@@ -50,6 +51,7 @@ PARAMETER_DEFAULTS = {
     "use_depth_blobs": False,  # model found nothing: use raised blobs in the depth image (wrist camera)
     "blob_max_height": BlobParams.max_height,  # m; taller than this is not litter (the gripper, a wall)
     "max_rate": 3.0,  # Hz; the litter doesn't move, so spare the CPU
+    "save_frames_dir": "",  # if set: save the annotated image here about once a second (snapshots.py)
 }
 
 
@@ -73,6 +75,7 @@ class LitterDetectorNode(Node):
         self._output_frame = p["output_frame"]
         self._min_period = 1.0 / p["max_rate"]
         self._last_run = 0.0
+        self._snapshots = SnapshotSaver(p["save_frames_dir"]) if p["save_frames_dir"] else None
 
         self._tf_buffer = tf2_ros.Buffer()
         # Own thread: this node's executor is busy running the models, and the TF buffer
@@ -143,8 +146,13 @@ class LitterDetectorNode(Node):
             out.objects.append(obj)
         self._detections_pub.publish(out)
 
-        if self._debug_pub.get_subscription_count():
-            self._debug_pub.publish(self._to_image_msg(draw_debug(result), color.header))
+        watched = self._debug_pub.get_subscription_count() > 0
+        if watched or self._snapshots:
+            annotated = draw_debug(result)
+            if watched:
+                self._debug_pub.publish(self._to_image_msg(annotated, color.header))
+            if self._snapshots:
+                self._snapshots.maybe_save(annotated, stamp.nanoseconds / 1e9)
 
     @staticmethod
     def _to_image_msg(bgr, header) -> Image:

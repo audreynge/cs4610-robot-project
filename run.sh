@@ -126,11 +126,16 @@ start_driver() {
     ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
 }
 
+# What each detector saw, about once a second (newest 100 per camera), for checking a run
+# afterwards: robot_logs/frames/<date>/head and .../wrist, named by Unix time like the logs.
+FRAMES="$PWD/robot_logs/frames/$(date +%F)"
+
 # start_vision <output frame>: head camera plus perception (litter_registry).
 start_vision() {
   start_camera camera /camera/color/image_raw d435i_high_resolution.launch.py
   start_unless_running litter_registry perception \
-    ros2 launch clean_sweep_perception perception.launch.py ${PERCEPTION_ARGS:-output_frame:=$1}
+    ros2 launch clean_sweep_perception perception.launch.py ${PERCEPTION_ARGS:-output_frame:=$1} \
+      save_frames_dir:="$FRAMES/head"
 }
 
 # Stretch 3 gripper camera (D405), started by stretch_core's d405_basic launch (camera name
@@ -187,7 +192,7 @@ run_manipulation() {
           ros2 run clean_sweep_perception litter_detector --ros-args -r __ns:=/wrist \
             -p color_topic:="$color" -p depth_topic:="$WRIST_DEPTH" -p info_topic:="$WRIST_INFO" \
             -p output_frame:=base_link -p image_rotation:=none -p top_down:=true -p min_depth:=0.07 \
-            -p use_depth_blobs:=true \
+            -p use_depth_blobs:=true -p save_frames_dir:="$FRAMES/wrist" \
             -p detector_model:="$models/detector_int8_openvino_model"
       fi
     fi
