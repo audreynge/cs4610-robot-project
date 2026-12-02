@@ -192,17 +192,28 @@ class StretchControl:
         return C.ARM_LIMITS[1] - self.arm_extension()
 
     # ------------------------------------------------------- wrist camera
-    def center_over_object(self, obj):
-        """Top grasp, gripper out over the object: re-aim at where the wrist camera sees it.
+    def center_over_object(self, obj, passes=None):
+        """Top grasp, gripper out over the object: re-aim at where the wrist camera sees it,
+        looking again after each correction, up to `passes` times (default
+        C.WRIST_CENTER_PASSES), until it's within C.WRIST_CENTER_TOLERANCE.
 
         Returns the aim point to use from now on (unchanged if the camera isn't running or
         doesn't see the object there).
         """
+        passes = C.WRIST_CENTER_PASSES if passes is None else passes
+        for n in range(1, passes + 1):
+            obj, moved = self._center_once(obj, f" (pass {n}/{passes})" if passes > 1 else "")
+            if not moved:
+                break
+        return obj
+
+    def _center_once(self, obj, tag=""):
+        """One wrist-camera look and correction. Returns (aim point, True if it moved)."""
         self.io.sleep(C.WRIST_SETTLE_S)
         seen = self.io.wrist_detections(C.WRIST_WAIT_S)
         if seen is None:
             self._info("wrist camera: not running (no images), keeping the head camera's estimate")
-            return obj
+            return obj, False
         match = G.nearest_xy(seen, obj[:2], C.WRIST_MATCH_RADIUS)
         self.last_pick["wrist_detections"] = len(seen)
         self.last_pick["wrist_matched"] = match is not None
@@ -215,12 +226,13 @@ class StretchControl:
                            f"{C.WRIST_MATCH_RADIUS * 100:.0f} cm), keeping the estimate")
             else:
                 self._warn("wrist camera: no detections under the gripper, keeping the estimate")
-            return obj
+            return obj, False
         offset = math.dist(match[:2], obj[:2])
         if offset < C.WRIST_CENTER_TOLERANCE:
-            return obj
-        self._info(f"wrist camera: re-centering by {offset * 100:.1f} cm")
-        return self.correct_reach((match[0], match[1], obj[2]))
+            self._info(f"wrist camera: centered within {offset * 100:.1f} cm{tag}")
+            return obj, False
+        self._info(f"wrist camera: re-centering by {offset * 100:.1f} cm{tag}")
+        return self.correct_reach((match[0], match[1], obj[2])), True
 
     def correct_reach(self, obj):
         """Arm out: move the grasp center onto obj in the floor plane, from where TF says the

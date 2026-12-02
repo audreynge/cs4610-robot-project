@@ -440,3 +440,26 @@ def test_runstop_stops_the_pick_instead_of_retrying():
     io.move = move
     with pytest.raises(RobotRunstopped):
         StretchControl(io).pick_object_at(CAN_FLOOR, CAN_W, CAN_H)
+
+
+def _centering_error(passes):
+    """Arm out over a can that's 4 cm ahead of the aim; base moves fall half short (carpet)."""
+    io = FakeIO(wrist_camera=True, wheel_slip=0.5)
+    robot = StretchControl(io, grasp_mode="top")
+    io.j["wrist_extension"] = 0.3
+    aim = io.grasp_center()
+    io.obj = (aim[0] + 0.04, aim[1], aim[2])
+    robot.center_over_object(aim, passes=passes)
+    return abs(io.obj[0] - io.grasp_center()[0])
+
+
+def test_wrist_centering_once_leaves_the_slip_error():
+    assert _centering_error(passes=1) == pytest.approx(0.02, abs=0.002)
+
+
+def test_wrist_centering_repeats_until_within_tolerance():
+    assert _centering_error(passes=3) < C.WRIST_CENTER_TOLERANCE
+
+
+def test_wrist_centering_defaults_to_one_pass():
+    assert C.WRIST_CENTER_PASSES == 1
