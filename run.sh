@@ -124,11 +124,21 @@ start_driver() {
   fi
   start_unless_running stretch_driver stretch_driver \
     ros2 launch stretch_core stretch_driver.launch.py mode:=position broadcast_odom_tf:=True
+  # Unhomed, the lift and arm refuse every move (error -4 timeouts) while the head still works.
+  local homed
+  homed=$(timeout 10 ros2 topic echo --once /is_homed 2>/dev/null || true)
+  if [[ $homed == *"data: false"* ]]; then
+    echo "The robot isn't homed, so the lift and arm won't move. Clear about 1 m around it and run" >&2
+    echo "  stretch_robot_home.py" >&2
+    echo "(with this script stopped), then run this again." >&2
+    exit 1
+  fi
 }
 
 # What each detector saw, about once a second (newest 100 per camera), for checking a run
-# afterwards: robot_logs/frames/<date>/head and .../wrist, named by Unix time like the logs.
-FRAMES="$PWD/robot_logs/frames/$(date +%F)"
+# afterwards: robot_logs/frames/<date>_<time>/head and .../wrist (a folder per run, so a later
+# run doesn't push out an earlier one's frames), named by Unix time like the logs.
+FRAMES="$PWD/robot_logs/frames/$(date +%F_%H%M%S)"
 
 # start_vision <output frame>: head camera plus perception (litter_registry).
 start_vision() {
