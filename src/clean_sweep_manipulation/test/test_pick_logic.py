@@ -540,3 +540,19 @@ def test_top_grasp_opens_only_once_the_arm_is_out():
     first_open = next(i for i, (n, v) in enumerate(names) if n == C.GRIPPER_CMD and v > 0)
     first_out = next(i for i, (n, v) in enumerate(names) if n == C.ARM and v > 0)
     assert first_out < first_open
+
+
+def test_tray_drop_tilts_a_dex_wrist_in_before_lowering(monkeypatch):
+    monkeypatch.setattr(C, "HAS_DEX_WRIST", True)
+    monkeypatch.setattr(C, "WRIST_GRASP_POSE",
+                        {C.WRIST_YAW: 0.0, C.WRIST_PITCH: -math.pi / 2, C.WRIST_ROLL: 0.0})
+    io = FakeIO()
+    io.held = True
+    assert StretchControl(io).drop_in_tray(yaw=3.0, pitch=-1.0, lift=0.3) is True
+    names = [next(iter(c[1])) for c in io.calls if c[0] == "move"]
+    yaw_at, pitch_at = names.index(C.WRIST_YAW), names.index(C.WRIST_PITCH)
+    lower_at = next(i for i, c in enumerate([c for c in io.calls if c[0] == "move"])
+                    if c[1].get("joint_lift") == 0.3)
+    assert yaw_at < pitch_at < lower_at
+    assert io.moves(C.WRIST_PITCH)[0] == -1.0
+    assert io.j[C.WRIST_PITCH] == -math.pi / 2     # pointing down again afterward

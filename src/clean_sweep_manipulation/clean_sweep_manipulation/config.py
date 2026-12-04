@@ -9,7 +9,7 @@ Two settings come from the environment so the same code runs everywhere:
                                            Stretch 3 / dex wrist = 1)
     CLEAN_SWEEP_AIM_FORWARD, CLEAN_SWEEP_AIM_OUT   (m, see AIM_FORWARD below)
     CLEAN_SWEEP_WRIST_CENTER_PASSES               (see WRIST_CENTER_PASSES below)
-    CLEAN_SWEEP_TRAY_YAW, CLEAN_SWEEP_TRAY_LIFT    (see TRAY_DROP_YAW below)
+    CLEAN_SWEEP_TRAY_YAW, CLEAN_SWEEP_TRAY_PITCH, CLEAN_SWEEP_TRAY_LIFT  (see TRAY_DROP_YAW)
     CLEAN_SWEEP_GRASP_FORWARD, CLEAN_SWEEP_GRASP_OUT (m, see GRASP_FORWARD below)
 """
 
@@ -155,5 +155,9 @@ BIN_DROP_ARM = 0.45         # arm extension that puts the gripper over the openi
 # (the fully retracted gripper is only just over the tray), then lowered until the object
 # touches the tray so it isn't dropped from a height and doesn't bounce out.
 TRAY_DROP_YAW = float(os.environ.get("CLEAN_SWEEP_TRAY_YAW", str(math.pi)))  # rad, CALIBRATE
+# Pointing straight down, turning the wrist only spins the gripper in place (2026-12-04: the can
+# went straight down outside the tray). Tilting it up from -pi/2 swings the fingertips toward
+# the mast: about 6 cm at -1.0. Closer to 0 = further in (and closer to hitting the mast).
+TRAY_DROP_PITCH = float(os.environ.get("CLEAN_SWEEP_TRAY_PITCH", "-1.0"))  # rad, CALIBRATE
 TRAY_DROP_LIFT = float(os.environ.get("CLEAN_SWEEP_TRAY_LIFT", "0.30"))  # lower toward this,
 #                                    stopping early on contact (m), CALIBRATE

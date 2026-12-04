@@ -503,11 +503,12 @@ class StretchControl:
         restored_lift = self.set_lift(C.SAFE_LIFT)
         return released and restored_lift
 
-    def drop_in_tray(self, yaw=None, lift=None):
+    def drop_in_tray(self, yaw=None, lift=None, pitch=None):
         """Drop the held object into the tray on the robot's base.
 
-        Arm fully in, wrist turned toward the mast while still high (nothing to hit up
-        there), then lower until the object touches the tray or `lift` is reached, open,
+        Arm fully in, wrist turned toward the mast and tilted up a little (dex wrist) so the
+        fingertips swing in over the tray, all while still high (nothing to hit up there),
+        then lower until the object touches the tray or `lift` is reached, open,
         and go back up. No "still holding?" check before opening: the pick confirmed it.
         Whatever happens, it ends up high with the wrist straight again, so the next
         move doesn't drag a turned-in wrist into the base.
@@ -515,12 +516,15 @@ class StretchControl:
         """
         yaw = C.TRAY_DROP_YAW if yaw is None else yaw
         lift = C.TRAY_DROP_LIFT if lift is None else lift
+        pitch = C.TRAY_DROP_PITCH if pitch is None else pitch
         if not self.position_mode() or not self.retract_arm():
             return False
         if self.lift_height() < C.SAFE_LIFT and not self.set_lift(C.SAFE_LIFT):
             return False
         try:
             if not self.io.move({C.WRIST_YAW: yaw}):
+                return False
+            if C.HAS_DEX_WRIST and not self.io.move({C.WRIST_PITCH: pitch}):
                 return False
             self.lower_lift_until_contact(lift)   # stopping on the tray is expected
             if not self.open_gripper():
