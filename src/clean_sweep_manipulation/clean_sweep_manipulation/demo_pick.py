@@ -210,8 +210,8 @@ def _run(robot):
         raise SystemExit(out["message"])
     if out["result"] == robot.NEEDS_REPOSITION and out["reach"]:
         print(f"  drive the base by dx={out['reach']['dx']:.3f} m")
-    if out["result"] == robot.SUCCESS and input("Test the bin drop? [y/N] ").lower() == "y":
-        print("released:", robot.drop_in_bin())
+    if out["result"] == robot.SUCCESS and input("Drop it in the tray? [y/N] ").lower() == "y":
+        print("released:", robot.drop_in_tray())
     if _param(node, "return_to_start", True):
         print("back at the start:", robot.return_to_start())
 

@@ -491,6 +491,34 @@ class StretchControl:
         restored_lift = self.set_lift(C.SAFE_LIFT)
         return released and restored_lift
 
+    def drop_in_tray(self, yaw=None, lift=None):
+        """Drop the held object into the tray on the robot's base.
+
+        Arm fully in, wrist turned toward the mast while still high (nothing to hit up
+        there), then lower until the object touches the tray or `lift` is reached, open,
+        and go back up. No "still holding?" check before opening: the pick confirmed it.
+        Returns True if the gripper is empty afterward.
+        """
+        yaw = C.TRAY_DROP_YAW if yaw is None else yaw
+        lift = C.TRAY_DROP_LIFT if lift is None else lift
+        if not self.position_mode() or not self.retract_arm():
+            return False
+        if self.lift_height() < C.SAFE_LIFT and not self.set_lift(C.SAFE_LIFT):
+            return False
+        if not self.io.move({C.WRIST_YAW: yaw}):
+            return False
+        self.lower_lift_until_contact(lift)   # stopping on the tray is expected
+        if not self.open_gripper():
+            return False
+        self.io.sleep(C.GRASP_SETTLE_S)
+        if not (self.set_lift(C.SAFE_LIFT) and self.wrist_grasp_pose() and self.close_gripper()):
+            return False
+        self.io.sleep(C.GRASP_SETTLE_S)
+        released = not self.is_holding()
+        if not released:
+            self._warn("tray drop: object still in the gripper (did not fall out)")
+        return released
+
 
 def _clamp(v, limits):
     return min(max(v, limits[0]), limits[1])

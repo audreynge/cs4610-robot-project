@@ -9,6 +9,7 @@ Two settings come from the environment so the same code runs everywhere:
                                            Stretch 3 / dex wrist = 1)
     CLEAN_SWEEP_AIM_FORWARD, CLEAN_SWEEP_AIM_OUT   (m, see AIM_FORWARD below)
     CLEAN_SWEEP_WRIST_CENTER_PASSES               (see WRIST_CENTER_PASSES below)
+    CLEAN_SWEEP_TRAY_YAW, CLEAN_SWEEP_TRAY_LIFT    (see TRAY_DROP_YAW below)
 """
 
 import math
@@ -138,3 +139,10 @@ GRIPPER = GRIPPER_BY_PLATFORM[PLATFORM]
 BIN_DROP_BACKUP = 0.30      # drive this far backward before dropping (m); 0 = don't move
 BIN_DROP_LIFT = 0.90        # lift height that clears the bin rim (m), CALIBRATE
 BIN_DROP_ARM = 0.45         # arm extension that puts the gripper over the opening (m), CALIBRATE
+
+# Drop into the tray mounted on the robot's base: arm fully in, wrist turned toward the mast
+# (the fully retracted gripper is only just over the tray), then lowered until the object
+# touches the tray so it isn't dropped from a height and doesn't bounce out.
+TRAY_DROP_YAW = float(os.environ.get("CLEAN_SWEEP_TRAY_YAW", str(math.pi)))  # rad, CALIBRATE
+TRAY_DROP_LIFT = float(os.environ.get("CLEAN_SWEEP_TRAY_LIFT", "0.30"))  # lower toward this,
+#                                    stopping early on contact (m), CALIBRATE

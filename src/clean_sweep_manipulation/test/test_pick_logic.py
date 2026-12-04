@@ -463,3 +463,32 @@ def test_wrist_centering_repeats_until_within_tolerance():
 
 def test_wrist_centering_defaults_to_one_pass():
     assert C.WRIST_CENTER_PASSES == 1
+
+
+def test_tray_drop_goes_in_turns_high_then_lowers_with_contact_and_opens():
+    io = FakeIO()
+    io.held = True
+    io.j["wrist_extension"] = 0.1
+    assert StretchControl(io).drop_in_tray(yaw=3.0, lift=0.3) is True
+    seq = [(next(iter(c[1])), c[1][next(iter(c[1]))], c[2]) for c in io.calls if c[0] == "move"]
+    names = [n for n, _, _ in seq]
+    assert names[:4] == ["wrist_extension", "joint_lift", C.WRIST_YAW, "joint_lift"]
+    assert seq[0][1] == 0.0                              # arm fully in first
+    assert seq[1][1] == C.SAFE_LIFT                      # up high before turning the wrist
+    assert seq[2][1] == 3.0
+    assert seq[3][1] == 0.3 and seq[3][2]                # then lowered, stopping on contact
+    assert names[4] == C.GRIPPER_CMD and seq[4][1] > 0   # opened down at the tray
+    assert io.j["joint_lift"] == C.SAFE_LIFT and io.moves(C.GRIPPER_CMD)[-1] < 0
+
+
+def test_tray_drop_reports_an_object_that_did_not_fall_out():
+    io = FakeIO()
+    robot = StretchControl(io)
+    real_move = io.move
+
+    def move(pose, efforts=None):
+        r = real_move(pose, efforts)
+        io.obj = io.grasp_center()   # stuck to the gripper
+        return r
+    io.move = move
+    assert robot.drop_in_tray() is False
