@@ -4,7 +4,7 @@
 #   ./run.sh --perception            live litter detection on this laptop's webcam
 #   ./run.sh --test                  every test suite (no ROS or robot needed)
 #   ./run.sh --all                   --test, then --perception
-#   ./run.sh --manipulation [mode]   on the robot: pick (default), joints, calibrate, or mission
+#   ./run.sh --manipulation [mode]   on the robot: pick (default), joints, calibrate, mission, or integration
 #   ./run.sh --cameras              on the robot: build, start everything, open rqt_image_view
 #
 # Options after --perception go to the webcam demo, e.g. `./run.sh --perception --camera 1`.
@@ -35,6 +35,9 @@ run_test() {
     env PYTHONPATH=src/clean_sweep_manipulation pytest -q src/clean_sweep_manipulation/test
   echo "== training tests"
   (cd training && uv run --group dev pytest -q)
+  echo "== integration tests"
+  uv run --with pytest \
+    env PYTHONPATH=src/clean_sweep_integration pytest -q src/clean_sweep_integration/test
 }
 
 run_perception() {
@@ -150,13 +153,16 @@ run_manipulation() {
     echo "On a Mac, build and test in Docker instead (docker/README.md)." >&2
     exit 1
   fi
-  local script args=(${manip_args[@]+"${manip_args[@]}"})
+  local script pkg=clean_sweep_manipulation args=(${manip_args[@]+"${manip_args[@]}"})
   case "$manip_mode" in
     pick) script=demo_pick ;;
     mission) script=mission ;;
+    integration) script=mission; pkg=clean_sweep_integration ;;  # Amy's state machine, same yaml
     joints) script=demo_arm_gripper ;;
     calibrate) script=calibrate_gripper ;;
   esac
+  local is_mission=0
+  if [ "$manip_mode" = mission ] || [ "$manip_mode" = integration ]; then is_mission=1; fi
 
   build_and_source
   # Print the demo's output (and its y/N prompts) right away, even when piped into tee.
@@ -164,11 +170,11 @@ run_manipulation() {
 
   start_driver
 
-  if [ "$manip_mode" = mission ] || { [ "$manip_mode" = pick ] && [ ${#args[@]} -eq 0 ]; }; then
+  if [ "$is_mission" = 1 ] || { [ "$manip_mode" = pick ] && [ ${#args[@]} -eq 0 ]; }; then
     # No coordinates given: pick the nearest litter that perception has confirmed.
     # No map on the robot: track litter in odom (survives the base turning to line up).
     local output_frame=odom
-    if [ "$manip_mode" = mission ]; then
+    if [ "$is_mission" = 1 ]; then
       output_frame=map
     else
       args=(-p source:=perception)
@@ -198,8 +204,8 @@ run_manipulation() {
     fi
   fi
 
-  echo "== manipulation: $script"
-  ros2 run clean_sweep_manipulation "$script" ${args[@]+--ros-args "${args[@]}"}
+  echo "== $pkg: $script"
+  ros2 run "$pkg" "$script" ${args[@]+--ros-args "${args[@]}"}
 }
 
 run_cameras() {
@@ -233,7 +239,7 @@ for arg in "$@"; do
     *)
       if [ "$current" = manipulation ]; then
         case "$arg" in
-          pick|joints|calibrate|mission) manip_mode=$arg ;;
+          pick|joints|calibrate|mission|integration) manip_mode=$arg ;;
           *) manip_args+=("$arg") ;;
         esac
       else
