@@ -125,6 +125,16 @@ def test_top_down_camera_accepts_an_object_held_up_in_the_gripper():
     assert loc.height > 0.4   # measures tall: the pick reads that as "in the gripper"
 
 
+def test_top_down_camera_rejects_a_detection_without_depth():
+    """Regression (robot): a robot part too close for depth was accepted via the floor fallback."""
+    pose = wrist_camera(0.0, -0.55, 0.5)
+    color, depth = raw_frame(pose, [can_at(0.04, -0.52, size=0.07, height=0.17)])
+    depth[:] = 0.0
+    result = LitterPerception(MaskDetector(), None, "none", top_down=True).process(
+        color, depth, CAMERA, pose)
+    assert not result.accepted and "no depth" in result.rejected[0][1]
+
+
 BLOBS = BlobParams(max_depth=4.0)  # the test camera is 1.6 m from the can; the wrist camera is within 0.5 m
 
 

@@ -25,6 +25,11 @@ def rejection_reason(localization: Localization, label: str | None,
     object's top. Its lowest visible point is then the top, and an object held in the
     gripper is high up: skip the on-floor check and size-check only the visible height.
     """
+    if top_down and not localization.depth_valid:
+        # Robot run 2026-12-04: a part of the robot fixed in the wrist camera's view, too
+        # close for depth, was placed on the floor by the fallback and accepted as litter.
+        # Real litter under the gripper is in the D405's depth range.
+        return "no depth (too close: part of the robot?)"
     if not top_down and localization.bottom > ON_FLOOR_TOLERANCE:
         return f"not on the floor (lowest point {localization.bottom:.2f} m up)"
     if localization.width < MIN_WIDTH:
