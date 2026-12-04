@@ -400,14 +400,17 @@ class StretchControl:
 
             # Fully open: gripper_aperture isn't metres on the real robot, so opening "to the
             # object's width" left the fingers partway closed. They close until contact anyway.
-            self.open_gripper()
             if self.grasp_mode == "side":
+                self.open_gripper()
                 # Lower beside the object (arm still in), then reach around it.
                 self.lower_lift_until_contact(plan["lift"])
                 self.set_arm(plan["arm_ext"])
             else:
                 # Reach over the object, line up with the wrist camera, then come down onto it.
+                # Open only once out there: on a retry after an unconfirmed grasp the object may
+                # still be in the gripper, and it should fall back where it was, not by the base.
                 self.set_arm(plan["arm_ext"])
+                self.open_gripper()
                 obj = self.correct_reach(obj)
                 obj = self.center_over_object(obj)
                 # Come down to just above the object and center again: from there the wrist

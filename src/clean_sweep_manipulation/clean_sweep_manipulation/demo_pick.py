@@ -191,9 +191,11 @@ def _run(robot):
             # measurement). Otherwise let the pick line up the base itself.
             out = robot.pick_litter(litter, retries=0, align_base=align and not settled)
             out["attempts"] = attempt
-            if out["result"] != robot.GRASP_FAILED or attempt == tries:
+            # Unconfirmed counts as a miss while tries are left: retrying beats asking.
+            if out["result"] not in (robot.GRASP_FAILED, robot.GRASP_UNCERTAIN) or attempt == tries:
                 break
-            print(f"attempt {attempt}/{tries} missed: re-measuring the object (it may have moved)")
+            what = "missed" if out["result"] == robot.GRASP_FAILED else "wasn't confirmed"
+            print(f"attempt {attempt}/{tries} {what}: re-measuring the object (it may have moved)")
         _record_pick(_param(node, "pick_log", "robot_logs/picks.jsonl"), robot, litter, far, refined,
                      out, _param(node, "note", ""))
     else:

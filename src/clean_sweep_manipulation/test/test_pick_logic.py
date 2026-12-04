@@ -517,3 +517,13 @@ def test_tray_drop_straightens_the_wrist_even_when_opening_fails():
     assert StretchControl(io).drop_in_tray(yaw=3.0) is False
     assert io.j[C.WRIST_YAW] == C.WRIST_GRASP_POSE[C.WRIST_YAW]
     assert io.j["joint_lift"] == C.SAFE_LIFT
+
+
+def test_top_grasp_opens_only_once_the_arm_is_out():
+    """A retry may start with the object still in the gripper: drop it back where it was."""
+    io = FakeIO(obj_base=CAN_GRASP)
+    StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    names = [(next(iter(c[1])), c[1][next(iter(c[1]))]) for c in io.calls if c[0] == "move"]
+    first_open = next(i for i, (n, v) in enumerate(names) if n == C.GRIPPER_CMD and v > 0)
+    first_out = next(i for i, (n, v) in enumerate(names) if n == C.ARM and v > 0)
+    assert first_out < first_open
