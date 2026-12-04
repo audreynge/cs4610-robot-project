@@ -70,6 +70,8 @@ Then pick with `align_base=False`.
 7. Close, lift, squeeze again, then check the grasp (catches slips; on a top grasp, also fails if the wrist
    camera still sees the object on the floor). Held: retract, `SUCCESS`.
 8. Missed: open, retract, retry.
+9. `demo_pick` then offers `drop_in_tray`: arm in, squeeze, turn and tilt the wrist toward the
+   mast while high, squeeze again, lower to `TRAY_DROP_LIFT`, open, back up with the wrist straight.
 
 ## Running
 
@@ -90,6 +92,11 @@ ros2 run clean_sweep_manipulation demo_pick --ros-args -p x:=0.0 -p y:=-0.55 -p 
 ```
 
 `demo_pick` works with the perception stack or its `ground_truth_stub` (in sim).
+
+## Running on the real robot
+
+See [`ROBOT_NOTES.md`](../../ROBOT_NOTES.md) at the repo root: status, the demo command, tuned settings
+and every robot problem hit so far with its fix.
 
 ## Calibrate before trusting a grasp
 
@@ -114,7 +121,8 @@ Every value marked `CALIBRATE` in [`config.py`](clean_sweep_manipulation/config.
 **Checked so far:** built with colcon on ROS 2 Humble and run end to end against a fake
 `stretch_driver` (same action, joint-states topic, TF frames and services): picks from
 `base_link` and from `map`, the drop check and a failed-grasp retry all behaved correctly.
-**Not yet:** the real robot, the MuJoCo sim, Jazzy, and `demo_pick -p source:=perception`.
+Since then it has run on the real robot (see `ROBOT_NOTES.md`). **Not yet:**
+the MuJoCo sim and Jazzy.
 
 ## Layout
 

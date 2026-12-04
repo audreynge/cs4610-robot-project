@@ -38,6 +38,12 @@ docker compose -f docker/compose.yaml run --rm -T -v /path/to/photos:/photos ros
   sleep 60; ros2 topic echo --once /litter/objects'
 ```
 
+## Real robot
+
+What works on the Stretch 3 (3134), the demo command, the tuned settings and every robot problem
+hit so far with its fix: see `ROBOT_NOTES.md` at the repo root.
+Read it before touching the pick or drop, or before debugging a robot run.
+
 ## Gotchas
 
 - **Rebuild the image before testing ROS changes.** Without `docker compose ... build`, the
