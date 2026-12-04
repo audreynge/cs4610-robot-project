@@ -132,6 +132,12 @@ def nearest_xy(points, xy, radius):
     return best if best is not None and math.dist(best[:2], xy) <= radius else None
 
 
+def fingers_stopped_short(finger_pos_after_close, empty_closed_pos, sure_gap):
+    """True if closing stopped at least sure_gap short of where it stops on nothing: something
+    rigid is between the fingers. Only meaningful right after a close. sure_gap=None: off."""
+    return sure_gap is not None and (finger_pos_after_close - empty_closed_pos) > sure_gap
+
+
 def is_holding_object(finger_pos_after_close, empty_closed_pos, tolerance,
                       finger_effort=None, min_effort=0.0, sure_gap=None):
     """Grasp check from finger position and effort.
@@ -151,7 +157,7 @@ def is_holding_object(finger_pos_after_close, empty_closed_pos, tolerance,
     whatever the effort. A light rigid can (Stretch 3, 2026-12-04) blocked the fingers
     1.6 cm short but squeezed with effort 6, under a threshold set for a book.
     """
-    if sure_gap is not None and (finger_pos_after_close - empty_closed_pos) > sure_gap:
+    if fingers_stopped_short(finger_pos_after_close, empty_closed_pos, sure_gap):
         return True
     pos_ok = tolerance is None or (finger_pos_after_close - empty_closed_pos) > tolerance
     eff_ok = True

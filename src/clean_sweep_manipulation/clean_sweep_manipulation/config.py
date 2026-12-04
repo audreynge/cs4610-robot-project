@@ -72,7 +72,9 @@ else:
 GRASP_HEIGHT_FRACTION = 0.5
 GRASP_MIN_HEIGHT = 0.015    # m above the floor, CALIBRATE
 PRE_GRASP_CLEARANCE = 0.05  # top grasp: stop this far above the object's top to re-center (m)
-GRASP_Z_OFFSET = 0.0        # extra height on top of the above (m), CALIBRATE
+GRASP_Z_OFFSET = 0.0       # extra height on top of the above (m), CALIBRATE
+PUT_DOWN_CLEARANCE = 0.01   # putting a maybe-held object back: stop the grasp center this far
+                            # above where it closed, so the object lands rather than is pressed (m)
 REACH_CORRECTION_MIN = 0.005  # arm out: correct the gripper if it's further than this off (m)
 REACH_X_TOLERANCE = 0.03    # object may be this far ahead/behind the arm line (m)
 MIN_SIDE_DISTANCE = 0.0     # object must be at least this far out from the retracted gripper (m)

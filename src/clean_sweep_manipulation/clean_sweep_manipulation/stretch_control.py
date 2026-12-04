@@ -40,6 +40,10 @@ class StretchControl:
         self.grasp_mode = grasp_mode
         self._base_moves = []   # (joint, amount) of each base move, so return_to_start can undo them
         self.last_pick = {}     # what the latest pick did, for demo_pick's per-pick log
+        # True from closing on an object until a release is confirmed: the gripper may be
+        # holding something, so the next pick puts it down before opening. Remembered rather
+        # than read from the fingers, because an open gripper also reads "stopped short".
+        self.may_hold = False
 
     # ------------------------------------------------------------ logging
     def _info(self, msg):
@@ -235,6 +239,33 @@ class StretchControl:
         self._info(f"grasp check: finger={pos:.3f} effort={eff:.1f} holding={holding}")
         self.last_pick["grasp_check"] = {"finger": pos, "effort": eff, "holding": holding}
         return holding
+
+    def fingers_blocked(self):
+        """Right after a close: True if the fingers stopped at least sure_holding_gap short of
+        where they stop on nothing, so something rigid is between them."""
+        pos, _ = self.gripper_finger()
+        return G.fingers_stopped_short(pos, C.GRIPPER["empty_closed_finger"],
+                                       C.GRIPPER.get("sure_holding_gap"))
+
+    def _put_back_down(self, arm_ext, grasp_z):
+        """The gripper may still hold the object (an unconfirmed grasp): reach out to where it
+        was, lower it until it's back on the floor, let go there, and go back up.
+
+        Opening at the carry height dropped a held can about 45 cm; it tipped over and rolled
+        away, and every later attempt grabbed at empty floor (pick15, 2026-12-04).
+        """
+        self._info("pick: the gripper may still hold the object: putting it back down first")
+        start_lift = self.lift_height()
+        self.set_arm(arm_ext)
+        # Grasp center back to the height it closed at, so the object's bottom meets the floor;
+        # the contact threshold stops it early if it touches down sooner.
+        self.lower_lift_until_contact(self._lift_for_grasp_z(grasp_z + C.PUT_DOWN_CLEARANCE))
+        _open_for_release(self)
+        self.io.sleep(C.GRASP_SETTLE_S)
+        self.may_hold = False
+        self.set_lift(start_lift)
+        if self.grasp_mode == "side":
+            self.retract_arm()   # a side grasp lowers with the arm in, then reaches around it
 
     # ---------------------------------------------------------- picking
     def check_object_reachable(self, obj_base):
@@ -451,6 +482,8 @@ class StretchControl:
             self._info(f"pick attempt {attempt}/{attempts} ({self.grasp_mode}): {plan}")
             if plan["clamped"]:
                 self._warn("pick: a joint limit was hit; the grasp may miss")
+            if self.may_hold:
+                self._put_back_down(plan["arm_ext"], obj[2])
 
             # Fully open: gripper_aperture isn't metres on the real robot, so opening "to the
             # object's width" left the fingers partway closed. They close until contact anyway.
@@ -485,6 +518,7 @@ class StretchControl:
                        "{:.3f}, {:.3f}) in base_link".format(*g_now, *obj))
             # From here the gripper may hold the object, so every way out goes through
             # carry_pose: a failed move must not leave the arm out on the floor.
+            self.may_hold = True
             self.squeeze()
             self.io.sleep(C.GRASP_SETTLE_S)
             self.set_lift(C.SAFE_LIFT)   # if it stops short, carry_pose tries again
@@ -496,13 +530,23 @@ class StretchControl:
             elif wrist:
                 # Soft things (paper) barely load the fingers, so trust the camera over effort.
                 self._info("wrist camera: the object is in the gripper")
-            finger_holding = not wrist and self.is_holding()
+            finger_holding = self.is_holding()
+            # Fingers stopped well short of closed: something rigid is in the gripper, whatever
+            # the camera says. The camera only confirms what the fingers can't feel (paper), or
+            # settles an ambiguous reading. Pick15 (2026-12-04): the can was in the gripper and
+            # the fingers said so (-0.070, empty -0.084), but a junk wrist detection next to it
+            # read as "still on the floor", the retry opened the gripper, and the can was lost.
+            blocked = self.fingers_blocked()
+            if blocked and wrist is False:
+                self._warn("pick: the wrist camera says it's still on the floor, but the fingers "
+                           "stopped well short of closed on something: trusting the fingers")
+            held = blocked or wrist or (wrist is None and finger_holding)
             # Checked first (the wrist camera has to look while the arm is still out), then
             # bring it in: lift up, wrist straight, arm in, squeeze.
             if not self.carry_pose():
                 return {"result": self.ERROR, "attempts": attempt, "reach": reach,
                         "message": "could not bring the arm all the way in; gripper left closed"}
-            if wrist or (wrist is None and finger_holding):
+            if held:
                 return {"result": self.SUCCESS, "attempts": attempt, "reach": reach, "message": ""}
             if wrist is None or finger_holding:
                 msg = "pickup could not be verified; gripper left closed for inspection"
@@ -511,6 +555,7 @@ class StretchControl:
                         "message": msg}
 
             # Both checks indicate a miss. Only the next attempt may reopen the gripper.
+            self.may_hold = False
             self._warn(f"pick: grasp attempt {attempt} failed")
 
         return {"result": self.GRASP_FAILED, "attempts": attempts, "reach": reach,
@@ -544,6 +589,7 @@ class StretchControl:
         self.squeeze()
         self.io.sleep(C.GRASP_SETTLE_S)
         released = not self.is_holding()
+        self.may_hold = not released
         if not released:
             self._warn("drop: object still in the gripper (did not fall out)")
         restored_lift = self.set_lift(C.SAFE_LIFT)
@@ -586,6 +632,7 @@ class StretchControl:
         self.squeeze()
         self.io.sleep(C.GRASP_SETTLE_S)
         released = not self.is_holding()
+        self.may_hold = not released
         if not released:
             self._warn("tray drop: object still in the gripper (did not fall out)")
         return released

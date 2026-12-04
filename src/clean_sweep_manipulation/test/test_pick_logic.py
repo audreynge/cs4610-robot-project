@@ -628,3 +628,102 @@ def test_tray_drop_tilts_a_dex_wrist_in_before_lowering(monkeypatch):
     assert yaw_at < pitch_at < lower_at
     assert io.moves(C.WRIST_PITCH)[0] == -1.0
     assert io.j[C.WRIST_PITCH] == -math.pi / 2     # pointing down again afterward
+
+
+def _pick15_fingers(io):
+    """Pick15's readings (2026-12-04): closed on a can the finger stopped at -0.070 with effort
+    -7.9; closed on nothing it reads -0.084. Too little effort for the effort check alone."""
+    move = io.move
+
+    def move_with_real_fingers(pose, efforts=None):
+        ok = move(pose, efforts)
+        if pose.get(C.GRIPPER_CMD, 0) < 0:
+            io.j["joint_gripper_finger_left"], io.eff = (-0.070, -7.9) if io.held else (-0.084, -19.9)
+        return ok
+    io.move = move_with_real_fingers
+
+
+@pytest.fixture
+def real_finger_numbers(monkeypatch):
+    monkeypatch.setitem(C.GRIPPER, "empty_closed_finger", -0.084)
+    monkeypatch.setitem(C.GRIPPER, "holding_tolerance", None)
+    monkeypatch.setitem(C.GRIPPER, "min_holding_effort", 26.1)
+    monkeypatch.setitem(C.GRIPPER, "sure_holding_gap", 0.007)
+
+
+def test_fingers_on_a_can_beat_a_wrist_camera_that_says_it_is_on_the_floor(real_finger_numbers):
+    """Regression (pick15): the can was in the gripper, a junk wrist detection said "still on
+    the floor", the retry let go of it. Fingers stopped well short of closed win."""
+    io = FakeIO(obj_base=CAN_GRASP)
+    _pick15_fingers(io)
+    robot = StretchControl(io, grasp_mode="top")
+    robot.wrist_sees_it_held = lambda *_: False
+    out = robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=2)
+    assert out["result"] == StretchControl.SUCCESS, out
+    assert out["attempts"] == 1
+    assert io.held and robot.may_hold
+
+
+def test_wrist_camera_still_vetoes_an_ambiguous_finger_reading(real_finger_numbers):
+    # Fingers closed all the way (nothing rigid) but squeezing hard: only the effort says
+    # "holding". The camera seeing it on the floor makes that unconfirmed, not a success.
+    io = FakeIO(obj_base=None)
+    move = io.move
+
+    def closed_but_squeezing(pose, efforts=None):
+        ok = move(pose, efforts)
+        if pose.get(C.GRIPPER_CMD, 0) < 0:
+            io.j["joint_gripper_finger_left"], io.eff = -0.083, -30.0
+        return ok
+    io.move = closed_but_squeezing
+    robot = StretchControl(io, grasp_mode="top")
+    robot.wrist_sees_it_held = lambda *_: False
+    out = robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert out["result"] == StretchControl.GRASP_UNCERTAIN, out
+
+
+def _lift_at_first_open(io, after=0):
+    """Lift height when the gripper first opened, among io.calls[after:]."""
+    lift = None
+    for c in io.calls[after:]:
+        if c[0] != "move":
+            continue
+        if c[1].get(C.GRIPPER_CMD, -1) > 0:
+            return lift
+        if C.LIFT in c[1]:
+            lift = c[1][C.LIFT]
+    return None
+
+
+@pytest.mark.parametrize("mode", ["top", "side"])
+def test_retry_after_an_unconfirmed_grasp_puts_the_object_down_before_opening(mode):
+    """Regression (pick15): the retry opened at the carry height and dropped the can ~45 cm."""
+    io = FakeIO(obj_base=CAN_GRASP, soft=True)        # held, but the fingers can't tell
+    robot = StretchControl(io, grasp_mode=mode)
+    first = robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert first["result"] == StretchControl.GRASP_UNCERTAIN and io.held and robot.may_hold
+
+    mark = len(io.calls)
+    robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)    # demo_pick's retry
+    open_lift = _lift_at_first_open(io, mark)
+    put_down = [c for c in io.calls[mark:] if c[0] == "move" and c[2]][0][1][C.LIFT]
+    assert open_lift == put_down                      # opened down at the floor, not up high
+    assert put_down - GRASP_Z_DROP == pytest.approx(CAN_GRASP_Z + C.PUT_DOWN_CLEARANCE)
+
+
+def test_a_first_pick_opens_up_high_without_putting_anything_down():
+    io = FakeIO(obj_base=CAN_GRASP)
+    robot = StretchControl(io, grasp_mode="top")
+    assert not robot.may_hold
+    robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert _lift_at_first_open(io) == C.SAFE_LIFT
+
+
+def test_a_confirmed_release_clears_may_hold():
+    for drop in ("drop_in_tray", "drop_in_bin"):
+        io = FakeIO()
+        io.held = True
+        robot = StretchControl(io)
+        robot.may_hold = True
+        assert getattr(robot, drop)() is True
+        assert not robot.may_hold, drop
