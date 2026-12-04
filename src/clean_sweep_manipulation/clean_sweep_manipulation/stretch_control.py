@@ -180,7 +180,8 @@ class StretchControl:
         pos, eff = self.gripper_finger()
         g = C.GRIPPER
         holding = G.is_holding_object(pos, g["empty_closed_finger"], g["holding_tolerance"],
-                                      finger_effort=eff, min_effort=g["min_holding_effort"])
+                                      finger_effort=eff, min_effort=g["min_holding_effort"],
+                                      sure_gap=g.get("sure_holding_gap"))
         self._info(f"grasp check: finger={pos:.3f} effort={eff:.1f} holding={holding}")
         self.last_pick["grasp_check"] = {"finger": pos, "effort": eff, "holding": holding}
         return holding

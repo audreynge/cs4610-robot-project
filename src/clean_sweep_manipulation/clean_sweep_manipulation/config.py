@@ -121,6 +121,9 @@ GRIPPER_BY_PLATFORM = {
         # holding something (a book) or not. Only the squeeze effort differs.
         "holding_tolerance": None,
         "min_holding_effort": 26.1,  # |effort|: about 18-20 closed on nothing, 34 on an object
+        # ...but a rigid can stops the fingers well short (-0.068 vs -0.084 empty, 2026-12-04)
+        # with little effort (6): that far short counts as holding on its own.
+        "sure_holding_gap": 0.010,
     },
     "sim": {
         "open": 0.09,                # CALIBRATE (the sim passes this straight to MuJoCo)

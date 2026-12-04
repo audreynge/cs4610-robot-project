@@ -123,6 +123,7 @@ def calibrated(monkeypatch):
     monkeypatch.setitem(C.GRIPPER, "empty_closed_finger", -0.05)
     monkeypatch.setitem(C.GRIPPER, "holding_tolerance", 0.05)
     monkeypatch.setitem(C.GRIPPER, "min_holding_effort", 10.0)
+    monkeypatch.setitem(C.GRIPPER, "sure_holding_gap", None)   # FakeIO's fingers stop far short
 
 
 CAN_FLOOR = (0.0, -0.55, 0.0)   # can's center on the floor, beside the arm

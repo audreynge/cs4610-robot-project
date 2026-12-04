@@ -133,7 +133,7 @@ def nearest_xy(points, xy, radius):
 
 
 def is_holding_object(finger_pos_after_close, empty_closed_pos, tolerance,
-                      finger_effort=None, min_effort=0.0):
+                      finger_effort=None, min_effort=0.0, sure_gap=None):
     """Grasp check from finger position and effort.
 
     Position: if the fingers stopped noticeably before where they stop with
@@ -146,7 +146,13 @@ def is_holding_object(finger_pos_after_close, empty_closed_pos, tolerance,
 
     tolerance=None turns the position check off. The Stretch 3's fingertips flex,
     so the motor reaches the same closed position with or without an object.
+
+    sure_gap: fingers stopped at least this far short of empty-closed means holding,
+    whatever the effort. A light rigid can (Stretch 3, 2026-12-04) blocked the fingers
+    1.6 cm short but squeezed with effort 6, under a threshold set for a book.
     """
+    if sure_gap is not None and (finger_pos_after_close - empty_closed_pos) > sure_gap:
+        return True
     pos_ok = tolerance is None or (finger_pos_after_close - empty_closed_pos) > tolerance
     eff_ok = True
     if min_effort > 0.0 and finger_effort is not None:

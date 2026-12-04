@@ -206,7 +206,14 @@ def _run(robot):
                                    align_base=align)
 
     print(f"RESULT: {out['result']} after {out['attempts']} attempt(s). {out['message']}")
-    if out["result"] in (robot.GRASP_UNCERTAIN, robot.ERROR):
+    if out["result"] == robot.GRASP_UNCERTAIN:
+        # The gripper is still closed: whoever is watching can see if the object is in it.
+        if input("Grasp not confirmed. Is the object in the gripper? Drop it in the tray? [y/N] "
+                 ).lower() == "y":
+            print("released:", robot.drop_in_tray())
+            return
+        raise SystemExit(out["message"])
+    if out["result"] == robot.ERROR:
         raise SystemExit(out["message"])
     if out["result"] == robot.NEEDS_REPOSITION and out["reach"]:
         print(f"  drive the base by dx={out['reach']['dx']:.3f} m")

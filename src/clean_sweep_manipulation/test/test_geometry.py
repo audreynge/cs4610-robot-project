@@ -114,3 +114,12 @@ def test_nearest_xy():
     assert g.nearest_xy(pts, (0.0, 0.0), 0.1) == pts[1]
     assert g.nearest_xy(pts, (0.5, 0.5), 0.1) is None
     assert g.nearest_xy([], (0.0, 0.0), 0.1) is None
+
+
+def test_fingers_stopped_well_short_count_as_holding_even_with_a_light_squeeze():
+    """Regression (robot): a can blocked the fingers at -0.068 (empty -0.084), effort 6."""
+    assert g.is_holding_object(-0.068, -0.084, None, finger_effort=-6.2, min_effort=26.1,
+                               sure_gap=0.010)
+    assert not g.is_holding_object(-0.085, -0.084, None, finger_effort=-13.7, min_effort=26.1,
+                                   sure_gap=0.010)   # closed on nothing
+    assert not g.is_holding_object(-0.068, -0.084, None, finger_effort=-6.2, min_effort=26.1)
