@@ -1,0 +1,32 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.51s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.09s]
+Finished <<< clean_sweep_perception [1.10s]
+
+Summary: 3 packages finished [1.86s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+stretch_driver never published /is_homed (30 s), so homing can't be checked.
+End of /tmp/clean_sweep_stretch_driver.log:
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: 
+
+WARNING: Calibrated backlash params not available. Using uncalibrated params.
+
+[INFO] [launch.user]: 
+
+WARNING: Calibrated URDF not available. Using uncalibrated URDF.
+
+[INFO] [stretch_driver-3]: process started with pid [14701]
+[INFO] [joint_state_publisher-1]: process started with pid [14697]
+[INFO] [robot_state_publisher-2]: process started with pid [14699]
+[stretch_driver-3] [0m[INFO] [1796418767.611124861] [stretch_driver]: For use with S T R E T C H (TM) RESEARCH EDITION from Hello Robot Inc.[0m
+[stretch_driver-3] [0m[INFO] [1796418767.611502532] [stretch_driver]: stretch_driver started[0m
+[stretch_driver-3] [ERROR] [wrist_pitch]: DynamixelCommError. Mismatched baud rate. Expected 115200 but servo is set to -1.
+[stretch_driver-3] [WARNING] [wrist_pitch]: DynamixelHelloXL430 Ping failed... wrist_pitch
+[stretch_driver-3] DynamixelHelloXL430 Ping failed... wrist_pitch
+[stretch_driver-3] Dnamixel Com error: 
+[stretch_driver-3] [31m[FATAL] [1796418769.123706043] [stretch_driver]: Robot startup failed.[0m
+[INFO] [stretch_driver-3]: process has finished cleanly [pid 14701]
