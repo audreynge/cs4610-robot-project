@@ -234,12 +234,14 @@ class StretchControl:
             else:
                 self._warn("wrist camera: no detections under the gripper, keeping the estimate")
             return obj, False
-        offset = math.dist(match[:2], obj[:2])
+        # Aim TF's grasp center so that the real fingertip midpoint lands on the object.
+        target = (match[0] - C.GRASP_FORWARD, match[1] + C.GRASP_OUT, obj[2])
+        offset = math.dist(target[:2], self.grasp_center_in_base()[:2])
         if offset < C.WRIST_CENTER_TOLERANCE:
             self._info(f"wrist camera: centered within {offset * 100:.1f} cm{tag}")
-            return obj, False
+            return target, False
         self._info(f"wrist camera: re-centering by {offset * 100:.1f} cm{tag}")
-        return self.correct_reach((match[0], match[1], obj[2])), True
+        return self.correct_reach(target), True
 
     def correct_reach(self, obj):
         """Arm out: move the grasp center onto obj in the floor plane, from where TF says the

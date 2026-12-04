@@ -10,6 +10,7 @@ Two settings come from the environment so the same code runs everywhere:
     CLEAN_SWEEP_AIM_FORWARD, CLEAN_SWEEP_AIM_OUT   (m, see AIM_FORWARD below)
     CLEAN_SWEEP_WRIST_CENTER_PASSES               (see WRIST_CENTER_PASSES below)
     CLEAN_SWEEP_TRAY_YAW, CLEAN_SWEEP_TRAY_LIFT    (see TRAY_DROP_YAW below)
+    CLEAN_SWEEP_GRASP_FORWARD, CLEAN_SWEEP_GRASP_OUT (m, see GRASP_FORWARD below)
 """
 
 import math
@@ -93,12 +94,19 @@ WRIST_DETECTIONS_TOPIC = "/wrist/litter/detections"
 WRIST_SETTLE_S = 1.0          # after the arm stops, let it stop shaking before looking (s)
 WRIST_WAIT_S = 3.0            # then wait this long for a detection from a fresh image (s)
 WRIST_MATCH_RADIUS = 0.10     # a wrist detection this close to the aim point (xy, m) is the object
-WRIST_CENTER_TOLERANCE = 0.01  # don't bother correcting smaller offsets (m)
+WRIST_CENTER_TOLERANCE = 0.005  # don't bother correcting smaller offsets (m). 1 cm let the
+#                                 silicone tips slide off a can's curve (2026-12-04)
 # Wrist-camera corrections per centering step: look, move, look again until within
-# WRIST_CENTER_TOLERANCE (the idea behind Hello Robot's stretch_visual_servoing). 1 = a single
-# correction (the old behaviour, the default until tested on the robot); try 3 with
-# CLEAN_SWEEP_WRIST_CENTER_PASSES=3.
-WRIST_CENTER_PASSES = max(1, int(os.environ.get("CLEAN_SWEEP_WRIST_CENTER_PASSES", "1")))
+# WRIST_CENTER_TOLERANCE (the idea behind Hello Robot's stretch_visual_servoing). 3 picked the
+# can on the robot (2026-12-04) where 1 missed; CLEAN_SWEEP_WRIST_CENTER_PASSES=1 for the old way.
+WRIST_CENTER_PASSES = max(1, int(os.environ.get("CLEAN_SWEEP_WRIST_CENTER_PASSES", "3")))
+# Where the fingertips really meet, relative to where TF's link_grasp_center says (base_link,
+# m): GRASP_FORWARD > 0 means the real grasp point is further toward the robot's front,
+# GRASP_OUT > 0 further out along the arm. The wrist centering aims that point at the object,
+# so a consistent off-center grasp (no calibrated URDF on 3134) is fixed here. Measure it by
+# watching where the fingertips land on the can.
+GRASP_FORWARD = float(os.environ.get("CLEAN_SWEEP_GRASP_FORWARD", "0"))
+GRASP_OUT = float(os.environ.get("CLEAN_SWEEP_GRASP_OUT", "0"))
 WRIST_LEFT_BEHIND_MARGIN = 0.05  # seen no taller than the object + this: still on the floor (m)
 GRASP_SETTLE_S = 0.5        # wait after closing/opening before checking (s)
 LIFT_CONTACT_EFFORT = 60.0  # contact threshold when lowering (effort_pct). Must be above the

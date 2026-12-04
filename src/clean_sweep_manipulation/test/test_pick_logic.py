@@ -459,11 +459,24 @@ def test_wrist_centering_once_leaves_the_slip_error():
 
 
 def test_wrist_centering_repeats_until_within_tolerance():
-    assert _centering_error(passes=3) < C.WRIST_CENTER_TOLERANCE
+    assert _centering_error(passes=4) < C.WRIST_CENTER_TOLERANCE + 1e-9
 
 
-def test_wrist_centering_defaults_to_one_pass():
-    assert C.WRIST_CENTER_PASSES == 1
+def test_wrist_centering_defaults_to_three_passes():
+    assert C.WRIST_CENTER_PASSES == 3
+
+
+def test_grasp_offset_shifts_where_the_wrist_centering_puts_the_gripper(monkeypatch):
+    monkeypatch.setattr(C, "GRASP_OUT", 0.01)
+    io = FakeIO(wrist_camera=True)
+    robot = StretchControl(io, grasp_mode="top")
+    io.j["wrist_extension"] = 0.3
+    aim = io.grasp_center()
+    io.obj = aim
+    robot.center_over_object(aim, passes=3)
+    # The real tips are 1 cm further out than TF's grasp center, so TF's center stops 1 cm
+    # further in (y is negative outward) and the tips land on the object.
+    assert io.grasp_center()[1] - io.obj[1] == pytest.approx(0.01, abs=0.001)
 
 
 def test_tray_drop_goes_in_turns_high_then_lowers_with_contact_and_opens():
