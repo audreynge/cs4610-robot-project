@@ -121,7 +121,7 @@ class Mission:
             if not holding:
                 return False
             self._state(target, LitterObject.STATE_PICKED)
-            if not self.robot.travel_pose():
+            if not self.robot.carry_pose():
                 raise RuntimeError("Could not move to the carry posture")
             self.nav.go(self.bins.get(target.bin, self.bins["landfill"]))
             if not self.robot.drop_in_bin(backup=0.0):

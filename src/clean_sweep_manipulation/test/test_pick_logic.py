@@ -305,6 +305,76 @@ def test_failed_pickup_lift_stops_with_gripper_closed():
     assert out["result"] == StretchControl.ERROR
     assert io.held
     assert io.moves(C.GRIPPER_CMD)[-1] == C.GRIPPER["closed"]
+    assert io.j[C.ARM] == C.ARM_LIMITS[0]      # the arm still came in
+
+
+def _driver_gripper_timeouts(io):
+    """The real driver (picks 16, 18, 19 on 2026-12-04): a close that stops on an object, and
+    an open to 0.30 (past the driver's limit), both end as error -4 timeouts, though the
+    fingers did what they should."""
+    move = io.move
+
+    def timing_out(pose, efforts=None):
+        ok = move(pose, efforts)
+        if C.GRIPPER_CMD in pose and (pose[C.GRIPPER_CMD] > 0 or io.held):
+            return False
+        return ok
+    io.move = timing_out
+
+
+@pytest.mark.parametrize("mode", ["side", "top"])
+def test_close_timing_out_on_the_object_still_picks_and_brings_it_in(mode):
+    """Regression (robot): a close that timed out on the can returned ERROR and left the arm
+    out at the floor holding it."""
+    io = FakeIO(obj_base=CAN_GRASP)
+    _driver_gripper_timeouts(io)
+    out = StretchControl(io, grasp_mode=mode).pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert out["result"] == StretchControl.SUCCESS, out
+    assert io.held
+    # Carry pose: arm in, up high, wrist straight, still squeezing.
+    assert io.j[C.ARM] == C.ARM_LIMITS[0]
+    assert io.j[C.LIFT] == C.SAFE_LIFT
+    assert io.j[C.WRIST_YAW] == C.WRIST_GRASP_POSE[C.WRIST_YAW]
+    assert io.moves(C.GRIPPER_CMD)[-1] == C.GRIPPER["closed"]
+
+
+def test_uncertain_grasp_also_ends_in_the_carry_pose():
+    io = FakeIO(obj_base=CAN_GRASP, soft=True)
+    _driver_gripper_timeouts(io)
+    out = StretchControl(io, grasp_mode="side").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert out["result"] == StretchControl.GRASP_UNCERTAIN, out
+    assert io.j[C.ARM] == C.ARM_LIMITS[0] and io.j[C.LIFT] == C.SAFE_LIFT
+
+
+def test_carry_pose_leaves_the_arm_out_if_the_wrist_is_turned_in():
+    io = FakeIO()
+    io.j.update({C.ARM: 0.2, C.WRIST_YAW: 3.0})
+    move = io.move
+
+    def stuck_wrist(pose, efforts=None):
+        if C.WRIST_YAW in pose:
+            return False
+        return move(pose, efforts)
+    io.move = stuck_wrist
+    assert StretchControl(io).carry_pose() is False
+    assert io.j[C.ARM] == 0.2                  # retracting would hit the base
+    assert io.j[C.LIFT] == C.SAFE_LIFT
+
+
+def test_carry_pose_never_lowers_the_lift():
+    io = FakeIO()
+    io.j.update({C.LIFT: 0.9, C.ARM: 0.3})
+    assert StretchControl(io).carry_pose() is True
+    assert io.j[C.LIFT] == 0.9 and io.j[C.ARM] == 0.0
+
+
+def test_drops_release_despite_gripper_timeouts():
+    for drop in ("drop_in_tray", "drop_in_bin"):
+        io = FakeIO()
+        io.held = True
+        _driver_gripper_timeouts(io)
+        assert getattr(StretchControl(io), drop)() is True, drop
+        assert not io.held
 
 
 def test_drop_confirms_release_with_a_closed_gripper():

@@ -1,0 +1,39 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.45s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.20s]
+Finished <<< clean_sweep_perception [1.22s]
+
+Summary: 3 packages finished [1.92s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+== starting the camera (log: /tmp/clean_sweep_camera.log)
+== starting litter_registry (log: /tmp/clean_sweep_perception.log)
+== starting the wrist_camera (log: /tmp/clean_sweep_wrist_camera.log)
+== wrist camera isn't publishing images: skipping the wrist camera checks
+== manipulation: demo_pick
+sweeping the head to look for litter...
+Target: id=1 can width=0.095 height=0.175, at (0.407, -0.716) in base_link
+[INFO] [1796417117.099947279] [clean_sweep_demo_pick]: align: facing the object (-60.3 deg), driving 0.301 m
+[INFO] [1796417123.225906881] [clean_sweep_demo_pick]: align: rotating base 90.0 deg
+refine failed (not seen up close: 1 detection(s), nearest 35 cm from the estimate (refine_radius 25 cm); it may have been a false positive)
+[INFO] [1796417130.025596907] [clean_sweep_demo_pick]: align: rotating base 1.7 deg
+[INFO] [1796417130.698413914] [clean_sweep_demo_pick]: pick attempt 1/1 (top): {'drive_x': 3.3050157055569684e-10, 'arm_ext': 0.3863008979275707, 'lift': 0.2238032632338965, 'clamped': False}
+[INFO] [1796417139.168560045] [clean_sweep_demo_pick]: wrist camera: not running (no images), keeping the head camera's estimate
+[INFO] [1796417141.579363091] [clean_sweep_demo_pick]: lift: wanted 0.361 m, reached 0.377 m, grasp center z 0.241 m
+[INFO] [1796417145.588814197] [clean_sweep_demo_pick]: wrist camera: not running (no images), keeping the head camera's estimate
+[INFO] [1796417147.092035899] [clean_sweep_demo_pick]: lift: wanted 0.224 m, reached 0.239 m, grasp center z 0.103 m
+[INFO] [1796417147.092914701] [clean_sweep_demo_pick]: pick: closing with the gripper at (-0.021, -0.508, 0.103), aim (-0.021, -0.509, 0.088) in base_link
+[INFO] [1796417157.797659061] [clean_sweep_demo_pick]: grasp check: finger=-0.084 effort=-19.9 holding=False
+[WARN] [1796417161.404738690] [clean_sweep_demo_pick]: pick: pickup could not be verified; gripper left closed for inspection
+attempt 1/3 wasn't confirmed: re-measuring the object (it may have moved)
+[INFO] [1796417161.413582325] [clean_sweep_demo_pick]: align: rotating base -0.7 deg
+refine failed (not seen up close: no detections at all; it may have been a false positive)
+[INFO] [1796417163.777717466] [clean_sweep_demo_pick]: align: rotating base -3.0 deg
+[INFO] [1796417164.445714524] [clean_sweep_demo_pick]: pick attempt 1/1 (top): {'drive_x': -1.1012273037902531e-10, 'arm_ext': 0.38722282965621274, 'lift': 0.22376300826111195, 'clamped': False}
+[INFO] [1796417173.993619685] [clean_sweep_demo_pick]: wrist camera: not running (no images), keeping the head camera's estimate
+[INFO] [1796417176.387597438] [clean_sweep_demo_pick]: lift: wanted 0.361 m, reached 0.377 m, grasp center z 0.241 m
+[INFO] [1796417180.397051625] [clean_sweep_demo_pick]: wrist camera: not running (no images), keeping the head camera's estimate
+[INFO] [1796417181.885372900] [clean_sweep_demo_pick]: lift: wanted 0.224 m, reached 0.241 m, grasp center z 0.105 m
+[INFO] [1796417181.886192022] [clean_sweep_demo_pick]: pick: closing with the gripper at (-0.021, -0.509, 0.105), aim (-0.021, -0.509, 0.088) in base_link

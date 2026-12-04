@@ -1,0 +1,29 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.43s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.10s]
+Finished <<< clean_sweep_perception [1.10s]
+
+Summary: 3 packages finished [1.79s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+== starting the camera (log: /tmp/clean_sweep_camera.log)
+== litter_registry is already running
+== starting the wrist_camera (log: /tmp/clean_sweep_wrist_camera.log)
+== starting wrist/litter_detector (log: /tmp/clean_sweep_wrist_detector.log)
+== manipulation: demo_pick
+litter/scan not available (sim stub?): looking at the arm side instead
+Traceback (most recent call last):
+  File "/home/cleansweep/cs4610-robot-project/install/clean_sweep_manipulation/lib/clean_sweep_manipulation/demo_pick", line 33, in <module>
+    sys.exit(load_entry_point('clean-sweep-manipulation==0.1.0', 'console_scripts', 'demo_pick')())
+  File "/home/cleansweep/cs4610-robot-project/install/clean_sweep_manipulation/lib/python3.10/site-packages/clean_sweep_manipulation/demo_pick.py", line 162, in main
+    _run(robot)
+  File "/home/cleansweep/cs4610-robot-project/install/clean_sweep_manipulation/lib/python3.10/site-packages/clean_sweep_manipulation/demo_pick.py", line 176, in _run
+    litter = _find_litter(robot, node, float(_param(node, "detect_timeout", 60.0)))
+  File "/home/cleansweep/cs4610-robot-project/install/clean_sweep_manipulation/lib/python3.10/site-packages/clean_sweep_manipulation/demo_pick.py", line 92, in _find_litter
+    return _nearest_confirmed(robot, timeout_s)
+  File "/home/cleansweep/cs4610-robot-project/install/clean_sweep_manipulation/lib/python3.10/site-packages/clean_sweep_manipulation/demo_pick.py", line 102, in _nearest_confirmed
+    raise RuntimeError("litter/detect not available: start perception or ground_truth_stub")
+RuntimeError: litter/detect not available: start perception or ground_truth_stub
+[ros2run]: Process exited with failure 1

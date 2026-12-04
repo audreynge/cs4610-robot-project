@@ -61,6 +61,9 @@ stop_started() {
 }
 trap stop_started EXIT
 
+# Both ask the ros2 daemon, which build_and_source restarts so it doesn't list nodes from an
+# earlier run. Not --no-daemon: a fresh process often finishes discovery before it sees
+# anything, so the wrist camera's image topic looked missing and its checks were skipped.
 node_running() { ros2 node list 2>/dev/null | grep -qx "/$1"; }
 topic_exists() { ros2 topic list 2>/dev/null | grep -qx "$1"; }
 
@@ -105,6 +108,13 @@ build_and_source() {
   echo "== building the workspace"
   colcon build
   set +u; source install/setup.bash; set -u
+  # The ros2 daemon caches the graph and keeps listing nodes after they exit: a dead
+  # litter_registry from the previous run made this script skip starting perception, and
+  # demo_pick failed with "litter/detect not available" (2026-12-04). Restart it, then give it
+  # time to discover what really is running (tested: 3 s finds every wrist camera topic).
+  ros2 daemon stop > /dev/null 2>&1 || true
+  ros2 daemon start > /dev/null 2>&1 || true
+  sleep 3
 }
 
 # start_driver: stretch_driver; broadcast_odom_tf because perception reports litter in odom,

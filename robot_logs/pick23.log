@@ -1,0 +1,35 @@
+== building the workspace
+Starting >>> clean_sweep_interfaces
+Finished <<< clean_sweep_interfaces [0.51s]
+Starting >>> clean_sweep_manipulation
+Starting >>> clean_sweep_perception
+Finished <<< clean_sweep_manipulation [1.22s]
+Finished <<< clean_sweep_perception [1.22s]
+
+Summary: 3 packages finished [1.99s]
+== starting stretch_driver (log: /tmp/clean_sweep_stretch_driver.log)
+== starting the camera (log: /tmp/clean_sweep_camera.log)
+WARNING: still no /camera/color/image_raw after 30 s. End of /tmp/clean_sweep_camera.log:
+[d435i_accel_correction-2] [INFO] [1796417511.472336799] [d435i_accel_correction_node]: d435i_accel_correction_node started
+[realsense2_camera_node-1] [0m[INFO] [1796417511.607119479] [camera]: RealSense ROS v4.55.1[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.607209620] [camera]: Built with LibRealSense v2.57.7[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.607217550] [camera]: Running with LibRealSense v2.57.7[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.627002117] [camera]: Device with serial number 250122074852 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.627065148] [camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:0d.0/usb2/2-1/2-1:1.0/video4linux/video0 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.627072264] [camera]: Device with name Intel RealSense D435IF was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.627200613] [camera]: Device with port number 2-1 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.627210487] [camera]: Device USB type: 3.2[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417511.627215999] [camera]: Resetting device...[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417517.647683590] [camera]: Device with serial number 250122074852 was found.
+[realsense2_camera_node-1] [0m
+[realsense2_camera_node-1] [0m[INFO] [1796417517.647740615] [camera]: Device with physical ID /sys/devices/pci0000:00/0000:00:0d.0/usb2/2-1/2-1:1.0/video4linux/video0 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417517.647758731] [camera]: Device with name Intel RealSense D435IF was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417517.647922268] [camera]: Device with port number 2-1 was found.[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417517.647945598] [camera]: Device USB type: 3.2[0m
+[realsense2_camera_node-1] [0m[INFO] [1796417517.648025615] [camera]: getParameters...[0m
+[realsense2_camera_node-1] Failed to start device: xioctl(VIDIOC_S_CTRL) failed on option Backlight Compensation, value=0, errno=110 Last Error: Connection timed out
+[realsense2_camera_node-1] [31m[ERROR] [1796417528.368231333] [camera]: Error starting device: set_xu(...). xioctl(UVCIOC_CTRL_QUERY) failed on control 1 Last Error: Connection timed out[0m
+== starting litter_registry (log: /tmp/clean_sweep_perception.log)
+== starting the wrist_camera (log: /tmp/clean_sweep_wrist_camera.log)
+== starting wrist/litter_detector (log: /tmp/clean_sweep_wrist_detector.log)
