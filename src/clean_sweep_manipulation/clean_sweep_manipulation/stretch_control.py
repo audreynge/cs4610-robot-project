@@ -526,7 +526,7 @@ class StretchControl:
                 return False
             if C.HAS_DEX_WRIST and not self.io.move({C.WRIST_PITCH: pitch}):
                 return False
-            self.lower_lift_until_contact(lift)   # stopping on the tray is expected
+            self.lower_lift_until_contact(lift)   # stops above the tray; contact only as a safety
             if not self.open_gripper():
                 return False
             self.io.sleep(C.GRASP_SETTLE_S)

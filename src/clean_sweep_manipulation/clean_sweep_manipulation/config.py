@@ -106,7 +106,8 @@ WRIST_CENTER_PASSES = max(1, int(os.environ.get("CLEAN_SWEEP_WRIST_CENTER_PASSES
 # so a consistent off-center grasp (no calibrated URDF on 3134) is fixed here. Measure it by
 # watching where the fingertips land on the can.
 GRASP_FORWARD = float(os.environ.get("CLEAN_SWEEP_GRASP_FORWARD", "0"))
-GRASP_OUT = float(os.environ.get("CLEAN_SWEEP_GRASP_OUT", "0"))
+# 3134: the fingertips landed on the can's far edge; 0.01 centered them better (2026-12-04).
+GRASP_OUT = float(os.environ.get("CLEAN_SWEEP_GRASP_OUT", "0.01"))
 WRIST_LEFT_BEHIND_MARGIN = 0.05  # seen no taller than the object + this: still on the floor (m)
 GRASP_SETTLE_S = 0.5        # wait after closing/opening before checking (s)
 LIFT_CONTACT_EFFORT = 60.0  # contact threshold when lowering (effort_pct). Must be above the
@@ -159,5 +160,8 @@ TRAY_DROP_YAW = float(os.environ.get("CLEAN_SWEEP_TRAY_YAW", str(math.pi)))  # r
 # went straight down outside the tray). Tilting it up from -pi/2 swings the fingertips toward
 # the mast: about 6 cm at -1.0. Closer to 0 = further in (and closer to hitting the mast).
 TRAY_DROP_PITCH = float(os.environ.get("CLEAN_SWEEP_TRAY_PITCH", "-1.0"))  # rad, CALIBRATE
-TRAY_DROP_LIFT = float(os.environ.get("CLEAN_SWEEP_TRAY_LIFT", "0.30"))  # lower toward this,
-#                                    stopping early on contact (m), CALIBRATE
+# Lower to this lift height, then open: high enough that the gripper stays clear of the tray
+# bottom (lowering to 0.30 "until contact" pressed the fingers into it, 2026-12-04; contact
+# outside the tray was at 0.315), low enough that the can doesn't bounce out. Still stops early
+# on contact, as a safety. Lower it a little at a time if the can drops from too high.
+TRAY_DROP_LIFT = float(os.environ.get("CLEAN_SWEEP_TRAY_LIFT", "0.40"))  # m, CALIBRATE
