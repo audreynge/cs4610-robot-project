@@ -106,8 +106,8 @@ WRIST_CENTER_PASSES = max(1, int(os.environ.get("CLEAN_SWEEP_WRIST_CENTER_PASSES
 # so a consistent off-center grasp (no calibrated URDF on 3134) is fixed here. Measure it by
 # watching where the fingertips land on the can.
 GRASP_FORWARD = float(os.environ.get("CLEAN_SWEEP_GRASP_FORWARD", "0"))
-# 3134: the fingertips landed on the can's far edge; 0.01 centered them better (2026-12-04).
-GRASP_OUT = float(os.environ.get("CLEAN_SWEEP_GRASP_OUT", "0.01"))
+# 3134: the fingertips landed on the can's far edge; 0.015 centered them (2026-12-04).
+GRASP_OUT = float(os.environ.get("CLEAN_SWEEP_GRASP_OUT", "0.015"))
 WRIST_LEFT_BEHIND_MARGIN = 0.05  # seen no taller than the object + this: still on the floor (m)
 GRASP_SETTLE_S = 0.5        # wait after closing/opening before checking (s)
 LIFT_CONTACT_EFFORT = 60.0  # contact threshold when lowering (effort_pct). Must be above the
