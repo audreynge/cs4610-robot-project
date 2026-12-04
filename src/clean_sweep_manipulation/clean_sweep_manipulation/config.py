@@ -132,7 +132,9 @@ GRIPPER_BY_PLATFORM = {
         "min_holding_effort": 26.1,  # |effort|: about 18-20 closed on nothing, 34 on an object
         # ...but a rigid can stops the fingers well short (-0.068 vs -0.084 empty, 2026-12-04)
         # with little effort (6): that far short counts as holding on its own.
-        "sure_holding_gap": 0.010,
+        # 0.010 still called a held can "unconfirmed" once, and the retry reopened the gripper
+        # and put it back down. Empty reads up to -0.080 (0.004 short), a can 0.014-0.017.
+        "sure_holding_gap": 0.007,
     },
     "sim": {
         "open": 0.09,                # CALIBRATE (the sim passes this straight to MuJoCo)

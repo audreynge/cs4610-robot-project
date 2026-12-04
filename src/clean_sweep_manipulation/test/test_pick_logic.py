@@ -486,12 +486,14 @@ def test_tray_drop_goes_in_turns_high_then_lowers_with_contact_and_opens():
     assert StretchControl(io).drop_in_tray(yaw=3.0, lift=0.3) is True
     seq = [(next(iter(c[1])), c[1][next(iter(c[1]))], c[2]) for c in io.calls if c[0] == "move"]
     names = [n for n, _, _ in seq]
-    assert names[:4] == ["wrist_extension", "joint_lift", C.WRIST_YAW, "joint_lift"]
+    assert names[:6] == ["wrist_extension", "joint_lift", C.GRIPPER_CMD, C.WRIST_YAW,
+                         C.GRIPPER_CMD, "joint_lift"]
     assert seq[0][1] == 0.0                              # arm fully in first
     assert seq[1][1] == C.SAFE_LIFT                      # up high before turning the wrist
-    assert seq[2][1] == 3.0
-    assert seq[3][1] == 0.3 and seq[3][2]                # then lowered, stopping on contact
-    assert names[4] == C.GRIPPER_CMD and seq[4][1] > 0   # opened down at the tray
+    assert seq[2][1] < 0 and seq[4][1] < 0               # squeezed again before and after turning
+    assert seq[3][1] == 3.0
+    assert seq[5][1] == 0.3 and seq[5][2]                # then lowered, stopping on contact
+    assert names[6] == C.GRIPPER_CMD and seq[6][1] > 0   # opened down at the tray
     assert io.j["joint_lift"] == C.SAFE_LIFT and io.moves(C.GRIPPER_CMD)[-1] < 0
 
 

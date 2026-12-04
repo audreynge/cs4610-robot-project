@@ -522,9 +522,15 @@ class StretchControl:
         if self.lift_height() < C.SAFE_LIFT and not self.set_lift(C.SAFE_LIFT):
             return False
         try:
+            # Squeeze again first: the gripper eases off while holding a stall (e.g. while
+            # waiting at the prompt), and it visibly loosened before the turn (2026-12-04).
+            if not self.close_gripper():
+                return False
             if not self.io.move({C.WRIST_YAW: yaw}):
                 return False
             if C.HAS_DEX_WRIST and not self.io.move({C.WRIST_PITCH: pitch}):
+                return False
+            if not self.close_gripper():
                 return False
             self.lower_lift_until_contact(lift)   # stops above the tray; contact only as a safety
             if not self.open_gripper():
