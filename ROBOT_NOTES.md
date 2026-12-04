@@ -17,6 +17,9 @@ git pull
 CLEAN_SWEEP_DEX_WRIST=1 ./run.sh --manipulation 2>&1 | tee robot_logs/pickN.log
 ```
 
+To pick several objects in a row (tray drop and reset after each, until none are left), add a
+count: `CLEAN_SWEEP_DEX_WRIST=1 ./run.sh --manipulation pick 3 2>&1 | tee robot_logs/pickN.log`.
+
 Before a run, or when something seems off, check everything without moving the robot:
 `CLEAN_SWEEP_DEX_WRIST=1 ./run.sh --manipulation preflight`. A pick runs the same checks itself
 and stops if anything is MISSING (driver, homing, run-stop, head and wrist camera images,

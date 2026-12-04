@@ -126,8 +126,8 @@ class Mission:
             self.nav.go(self.bins.get(target.bin, self.bins["landfill"]))
             if not self.robot.drop_in_bin(backup=0.0):
                 raise RuntimeError("Bin delivery could not be confirmed; inspect the gripper and bin")
-            if not self.robot.travel_pose():
-                raise RuntimeError("Could not restore the travel posture after delivery")
+            if not self.robot.reset_for_next_pick():
+                raise RuntimeError("Could not reset after delivery (see the warnings above)")
             return True
         finally:
             if not holding and not uncertain:
@@ -173,8 +173,8 @@ class Mission:
             elif self._deliver(*selected):
                 delivered += 1
                 self.log.info(f"Delivered {delivered}/{self.limit} items")
-            elif not self.robot.travel_pose():
-                raise RuntimeError("Could not restore the travel posture after pickup failure")
+            elif not self.robot.reset_for_next_pick():
+                raise RuntimeError("Could not reset after a failed pickup (see the warnings above)")
         self.log.info(f"Mission finished: {delivered}/{self.limit} items delivered")
 
 

@@ -1,4 +1,4 @@
-"""Pick one object, then (optionally) test the bin drop.
+"""Pick litter and drop it in the tray: one object, or -p count:=N in a row.
 
 Target from perception: sweeps the head across the floor with litter/scan (repeating for up
 to detect_timeout s until something is CONFIRMED) and picks the nearest. Without that service
@@ -19,8 +19,13 @@ Every perception pick appends a line to robot_logs/picks.jsonl (-p pick_log:=, -
 
 align_base defaults to true here (manipulation turns/drives the base itself);
 pass -p align_base:=false once navigation does the final approach.
-At the end it undoes its own base moves (alignment turn, bin-drop back-up) so it ends
+After each object it undoes its own base moves (alignment turn, approach) so it ends
 where it started; pass -p return_to_start:=false to stay put.
+
+-p count:=N repeats: scan, pick, drop in the tray, drive back, reset, until N objects are done
+or a scan finds nothing (cycles.run_cycles). Each object is marked PICKED (or FAILED after its
+last try) in the tracker, so the next scan skips it. With count > 1 a confirmed grasp goes into
+the tray without asking (-p auto_tray:=false to be asked); an unconfirmed one is always asked about.
 """
 
 import json
@@ -28,6 +33,7 @@ import math
 import time
 
 from clean_sweep_manipulation import config as C
+from clean_sweep_manipulation.cycles import FAILED, PICKED, NoMoreLitter, run_cycles
 from clean_sweep_manipulation.robot_io import _wait, make_robot
 from clean_sweep_manipulation.stretch_control import RobotRunstopped
 
@@ -37,7 +43,7 @@ def _param(node, name, default):
     return default if p is None or p.value is None else p.value
 
 
-def _record_pick(path, robot, litter, far, refined, out, note):
+def _record_pick(path, robot, litter, far, refined, out, note, number=1):
     """One JSON line per pick: the estimate, where the gripper closed, and how it went.
 
     Compare the aim and gripper positions across picks to see a consistent miss (then set
@@ -46,7 +52,7 @@ def _record_pick(path, robot, litter, far, refined, out, note):
     line = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "label": litter.label,
             "width": litter.width, "height": litter.height, "far_base": far, "refined": refined,
             "result": out["result"], "attempts": out["attempts"], "message": out["message"],
-            "note": note, **robot.last_pick}
+            "note": note, "number": number, **robot.last_pick}
     with open(path, "a") as f:
         f.write(json.dumps(line, default=float) + "\n")
 
@@ -75,7 +81,7 @@ def _scan_for_litter(robot, scan, timeout_s):
         if objs:
             return _nearest_by_base_distance(robot, objs)
         if time.monotonic() > deadline:
-            raise RuntimeError(f"no CONFIRMED litter after {timeout_s:.0f} s of scanning")
+            raise NoMoreLitter(f"no CONFIRMED litter after {timeout_s:.0f} s of scanning")
 
 
 def _find_litter(robot, node, timeout_s):
@@ -112,7 +118,7 @@ def _nearest_confirmed(robot, timeout_s=60.0):
             seen = len(found)
             print(f"waiting for a CONFIRMED object ({seen} tracked, none confirmed yet)...")
         if time.monotonic() > deadline:
-            raise RuntimeError(f"no CONFIRMED litter after {timeout_s:.0f} s "
+            raise NoMoreLitter(f"no CONFIRMED litter after {timeout_s:.0f} s "
                                f"({len(found)} tracked). Is it in the camera's view?")
         time.sleep(1.0)
 
@@ -167,65 +173,101 @@ def main():
         robot.shutdown()
 
 
+def _mark(node, litter, state):
+    """Tell the tracker how it went (litter/set_state), so the next scan skips this object."""
+    from clean_sweep_interfaces.msg import LitterObject
+    from clean_sweep_interfaces.srv import SetLitterState
+
+    client = node.create_client(SetLitterState, "litter/set_state")
+    code = {PICKED: LitterObject.STATE_PICKED, FAILED: LitterObject.STATE_FAILED}[state]
+    res = (_wait(client.call_async(SetLitterState.Request(id=litter.id, state=code)), 5.0)
+           if client.wait_for_service(timeout_sec=5.0) else None)
+    if res is None or not res.success:
+        # Not fatal for one pick; in a loop the next scan may pick this object again.
+        print(f"WARNING: couldn't mark litter {litter.id} {state}: "
+              f"{res.message if res else 'litter/set_state not available'}")
+
+
+def _pick_found(robot, node, litter, number):
+    """Pick one object perception found: line up, re-measure and retry up to `attempts` times."""
+    align = bool(_param(node, "align_base", True))
+    far = _base_point(robot, litter)
+    print(f"Target: id={litter.id} {litter.label} width={litter.width:.3f} "
+          f"height={litter.height:.3f}, at ({far[0]:.3f}, {far[1]:.3f}) in base_link")
+    # A missed grasp often pushes the object (paper especially), so each try re-measures
+    # it and lines up again instead of grabbing at the old spot.
+    tries = int(_param(node, "attempts", C.DEFAULT_RETRIES + 1))
+    refined = False
+    target = litter
+    for attempt in range(1, tries + 1):
+        settled = False
+        if align:
+            before = target
+            target, settled = _approach_and_refine(robot, target)
+            refined = refined or target is not before
+        # Settled: grasp from here with the arm only (a blind base move would undo the
+        # measurement). Otherwise let the pick line up the base itself.
+        out = robot.pick_litter(target, retries=0, align_base=align and not settled)
+        out["attempts"] = attempt
+        # Unconfirmed counts as a miss while tries are left: retrying beats asking.
+        if (out["result"] not in (robot.GRASP_FAILED, robot.GRASP_UNCERTAIN, robot.NOT_FOUND)
+                or attempt == tries):
+            break
+        what = {robot.GRASP_FAILED: "missed", robot.GRASP_UNCERTAIN: "wasn't confirmed",
+                robot.NOT_FOUND: "didn't find it under the gripper"}[out["result"]]
+        print(f"attempt {attempt}/{tries} {what}: re-measuring the object (it may have moved)")
+    _record_pick(_param(node, "pick_log", "robot_logs/picks.jsonl"), robot, target, far, refined,
+                 out, _param(node, "note", ""), number)
+    return out
+
+
 def _run(robot):
     node = robot.node
     align = bool(_param(node, "align_base", True))
+    count = max(1, int(_param(node, "count", 1)))
 
     if _param(node, "source", "manual") == "perception":
-        robot.travel_pose()
-        litter = _find_litter(robot, node, float(_param(node, "detect_timeout", 60.0)))
-        far = _base_point(robot, litter)
-        print(f"Target: id={litter.id} {litter.label} width={litter.width:.3f} "
-              f"height={litter.height:.3f}, at ({far[0]:.3f}, {far[1]:.3f}) in base_link")
-        # A missed grasp often pushes the object (paper especially), so each try re-measures
-        # it and lines up again instead of grabbing at the old spot.
-        tries = int(_param(node, "attempts", C.DEFAULT_RETRIES + 1))
-        refined = False
-        for attempt in range(1, tries + 1):
-            settled = False
-            if align:
-                before = litter
-                litter, settled = _approach_and_refine(robot, litter)
-                refined = refined or litter is not before
-            # Settled: grasp from here with the arm only (a blind base move would undo the
-            # measurement). Otherwise let the pick line up the base itself.
-            out = robot.pick_litter(litter, retries=0, align_base=align and not settled)
-            out["attempts"] = attempt
-            # Unconfirmed counts as a miss while tries are left: retrying beats asking.
-            if (out["result"] not in (robot.GRASP_FAILED, robot.GRASP_UNCERTAIN, robot.NOT_FOUND)
-                    or attempt == tries):
-                break
-            what = {robot.GRASP_FAILED: "missed", robot.GRASP_UNCERTAIN: "wasn't confirmed",
-                    robot.NOT_FOUND: "didn't find it under the gripper"}[out["result"]]
-            print(f"attempt {attempt}/{tries} {what}: re-measuring the object (it may have moved)")
-        _record_pick(_param(node, "pick_log", "robot_logs/picks.jsonl"), robot, litter, far, refined,
-                     out, _param(node, "note", ""))
+        timeout = float(_param(node, "detect_timeout", 60.0))
+        picked = [0]
+
+        def find():
+            if not robot.travel_pose():
+                raise RuntimeError("couldn't bring the arm in before scanning")
+            return _find_litter(robot, node, timeout)
+
+        def pick(litter):
+            picked[0] += 1
+            return _pick_found(robot, node, litter, picked[0])
+
+        def mark(litter, state):
+            _mark(node, litter, state)
     else:
+        if count > 1:
+            print("count is only for -p source:=perception: picking the one typed-in object")
+            count = 1
         frame = _param(node, "frame", "base_link")
         point = (float(_param(node, "x", 0.0)), float(_param(node, "y", -0.55)),
                  float(_param(node, "z", 0.0)))
-        floor = robot.to_base_frame(point, frame)
-        out = robot.pick_object_at(floor, object_width=float(_param(node, "width", 0.066)),
-                                   object_height=float(_param(node, "height", 0.12)),
-                                   align_base=align)
 
-    print(f"RESULT: {out['result']} after {out['attempts']} attempt(s). {out['message']}")
-    if out["result"] == robot.GRASP_UNCERTAIN:
-        # The gripper is still closed: whoever is watching can see if the object is in it.
-        if input("Grasp not confirmed. Is the object in the gripper? Drop it in the tray? [y/N] "
-                 ).lower() == "y":
-            print("released:", robot.drop_in_tray())
-            return
-        raise SystemExit(out["message"])
-    if out["result"] == robot.ERROR:
-        raise SystemExit(out["message"])
-    if out["result"] == robot.NEEDS_REPOSITION and out["reach"]:
-        print(f"  drive the base by dx={out['reach']['dx']:.3f} m")
-    if out["result"] == robot.SUCCESS and input("Drop it in the tray? [y/N] ").lower() == "y":
-        print("released:", robot.drop_in_tray())
-    if _param(node, "return_to_start", True):
-        print("back at the start:", robot.return_to_start())
+        def find():
+            return robot.to_base_frame(point, frame)
 
+        def pick(floor):
+            return robot.pick_object_at(floor, object_width=float(_param(node, "width", 0.066)),
+                                        object_height=float(_param(node, "height", 0.12)),
+                                        align_base=align)
+
+        def mark(target, state):
+            pass   # no tracker for a typed-in point
+
+    results, why, ok = run_cycles(
+        robot, find, pick, mark, count=count,
+        auto_tray=bool(_param(node, "auto_tray", count > 1)),
+        return_to_start=bool(_param(node, "return_to_start", True)))
+    in_tray = sum(r["result"] in (robot.SUCCESS, robot.GRASP_UNCERTAIN) for r in results)
+    print(f"FINISHED: {why}. {len(results)} pick(s), {in_tray} grasped.")
+    if not ok:
+        raise SystemExit(why)
 
 if __name__ == "__main__":
     main()

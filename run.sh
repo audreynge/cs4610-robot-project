@@ -6,6 +6,7 @@
 #   ./run.sh --all                   --test, then --perception
 #   ./run.sh --manipulation [mode]   on the robot: pick (default), joints, calibrate, mission, or
 #                                    preflight (start and check everything a pick needs; no motion)
+#   ./run.sh --manipulation pick 5   pick up to 5 objects in a row: tray drop and reset after each
 #   ./run.sh --cameras              on the robot: build, start everything, open rqt_image_view
 #
 # Options after --perception go to the webcam demo, e.g. `./run.sh --perception --camera 1`.
@@ -20,7 +21,7 @@ cd "$(dirname "$0")"
 DETECTOR="${DETECTOR:-src/clean_sweep_perception/models/detector.pt}"
 CLASSIFIER="${CLASSIFIER:-src/clean_sweep_perception/models/classifier.pt}"
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
 
 need_uv() {
   command -v uv >/dev/null || { echo "uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2; exit 1; }
@@ -315,6 +316,7 @@ run_manipulation() {
     return
   fi
 
+  if [ -n "$manip_count" ]; then args+=(-p count:="$manip_count"); fi
   echo "== manipulation: $script"
   ros2 run clean_sweep_manipulation "$script" ${args[@]+--ros-args "${args[@]}"}
 }
@@ -338,6 +340,7 @@ steps=()
 demo_args=()
 manip_mode=pick
 manip_args=()
+manip_count=""
 current=""
 for arg in "$@"; do
   case "$arg" in
@@ -351,6 +354,7 @@ for arg in "$@"; do
       if [ "$current" = manipulation ]; then
         case "$arg" in
           pick|joints|calibrate|mission|preflight) manip_mode=$arg ;;
+          [1-9]|[1-9][0-9]) manip_count=$arg ;;   # `pick 5`: how many objects in a row
           *) manip_args+=("$arg") ;;
         esac
       else

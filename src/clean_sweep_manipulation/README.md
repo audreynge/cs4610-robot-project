@@ -73,6 +73,11 @@ Then pick with `align_base=False`.
 8. Missed: open, retract, retry.
 9. `demo_pick` then offers `drop_in_tray`: arm in, squeeze, turn and tilt the wrist toward the
    mast while high, squeeze again, lower to `TRAY_DROP_LIFT`, open, back up with the wrist straight.
+10. With `-p count:=N` (`./run.sh --manipulation pick N`) it repeats (`cycles.run_cycles`): tray
+    drop without asking, mark the object PICKED (FAILED after its last miss) in the tracker so the
+    next scan skips it, drive back to the start, `reset_for_next_pick`, scan again. It stops after
+    N objects or when a scan finds nothing. It also stops if an object stays in the gripper, a
+    pick errors or an unconfirmed grasp is declined.
 
 ## Running
 
@@ -89,6 +94,7 @@ With `stretch_driver` running in **position mode** (`mode:=position`):
 ros2 run clean_sweep_manipulation demo_arm_gripper     # each joint, step by step
 ros2 run clean_sweep_manipulation calibrate_gripper    # measures the gripper numbers
 ros2 run clean_sweep_manipulation demo_pick --ros-args -p source:=perception   # nearest CONFIRMED litter
+ros2 run clean_sweep_manipulation demo_pick --ros-args -p source:=perception -p count:=5   # up to 5 in a row
 ros2 run clean_sweep_manipulation demo_pick --ros-args -p x:=0.0 -p y:=-0.55 -p width:=0.066 -p height:=0.12
 ```
 

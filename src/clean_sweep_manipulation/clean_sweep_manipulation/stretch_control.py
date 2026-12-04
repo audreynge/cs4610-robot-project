@@ -185,6 +185,24 @@ class StretchControl:
         self._base_moves = []
         return ok
 
+    def reset_for_next_pick(self):
+        """Between objects: forget the last pick and go to the starting pose (lift up, wrist
+        straight, arm in) with an empty gripper.
+
+        Returns False, and the caller stops, if the pose fails or the gripper may still hold
+        something: the next pick would put it down on the floor before opening.
+        """
+        self.last_pick = {}
+        self._target_width = None
+        self._wrist_looked = self._wrist_found = False
+        if self.may_hold:
+            self._warn("reset: the gripper may still hold the last object; not picking another")
+            return False
+        if not (self.position_mode() and self.travel_pose()):
+            self._warn("reset: couldn't get back to the starting pose")
+            return False
+        return True
+
     def stow(self):
         return self.io.stow()
 
