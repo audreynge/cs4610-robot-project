@@ -34,6 +34,8 @@ class StretchControl:
     NEEDS_REPOSITION = "NEEDS_REPOSITION"  # not beside the arm / out of reach: see result["reach"]
     TOO_LARGE = "TOO_LARGE"                # wider than the gripper opens: skip it
     ERROR = "ERROR"                        # e.g. no TF to the object's frame: see result["message"]
+    NOT_FOUND = "NOT_FOUND"                # wrist camera never saw it under the gripper: nothing
+                                           # closed, gripper empty; re-measure and try again
 
     def __init__(self, io, grasp_mode=C.GRASP_MODE):
         self.io = io
@@ -44,6 +46,10 @@ class StretchControl:
         # holding something, so the next pick puts it down before opening. Remembered rather
         # than read from the fingers, because an open gripper also reads "stopped short".
         self.may_hold = False
+        self._target_width = None   # width of the object being picked: filters wrist depth blobs
+        # This attempt: did the wrist camera report at all, and did it ever match the object?
+        self._wrist_looked = False
+        self._wrist_found = False
 
     # ------------------------------------------------------------ logging
     def _info(self, msg):
@@ -302,13 +308,22 @@ class StretchControl:
         if seen is None:
             self._info("wrist camera: not running (no images), keeping the head camera's estimate")
             return obj, False
-        match = G.nearest_xy(seen, obj[:2], C.WRIST_MATCH_RADIUS)
+        self._wrist_looked = True
+        # A model detection first; a depth blob only if none matches and it's about the right size.
+        model, blobs = G.split_wrist_detections(seen, self._target_width, C.WRIST_BLOB_SIZE_RATIO)
+        match, source = G.nearest_xy(model, obj[:2], C.WRIST_MATCH_RADIUS), "model"
+        if match is None:
+            match, source = G.nearest_xy(blobs, obj[:2], C.WRIST_MATCH_RADIUS), "depth blob"
         self.last_pick["wrist_detections"] = len(seen)
         self.last_pick["wrist_matched"] = match is not None
+        self._wrist_found = self._wrist_found or match is not None
+        self.last_pick["wrist_source"] = source if match is not None else None
+        counts = (f"{len(model)} model, {len(seen) - len(model)} depth blob "
+                  f"({len(blobs)} the right size)")
         if match is None:
             if seen:
                 near = min(seen, key=lambda p: math.dist(p[:2], obj[:2]))
-                self._warn(f"wrist camera: {len(seen)} detection(s), nearest "
+                self._warn(f"wrist camera: {counts}, nearest "
                            f"{math.dist(near[:2], obj[:2]) * 100:.1f} cm from the aim at "
                            f"({near[0]:.3f}, {near[1]:.3f}) (match radius "
                            f"{C.WRIST_MATCH_RADIUS * 100:.0f} cm), keeping the estimate")
@@ -319,9 +334,11 @@ class StretchControl:
         target = (match[0] - C.GRASP_FORWARD, match[1] + C.GRASP_OUT, obj[2])
         offset = math.dist(target[:2], self.grasp_center_in_base()[:2])
         if offset < C.WRIST_CENTER_TOLERANCE:
-            self._info(f"wrist camera: centered within {offset * 100:.1f} cm{tag}")
+            self._info(f"wrist camera: centered within {offset * 100:.1f} cm{tag} on a {source} "
+                       f"detection [{counts}]")
             return target, False
-        self._info(f"wrist camera: re-centering by {offset * 100:.1f} cm{tag}")
+        self._info(f"wrist camera: re-centering by {offset * 100:.1f} cm{tag} on a {source} "
+                   f"detection [{counts}]")
         return self.correct_reach(target), True
 
     def correct_reach(self, obj):
@@ -346,10 +363,12 @@ class StretchControl:
         it's still on the floor at obj, None if it can't tell (not seen, or camera not running).
 
         A held object is up by the camera, so it measures much taller than it did on the floor.
+        Model detections only: a depth blob beside the held can (a reflection, a finger) measured
+        6 cm and read as "still on the floor" (pick15, 2026-12-04).
         """
         self.io.sleep(C.WRIST_SETTLE_S)
-        match = G.nearest_xy(self.io.wrist_detections(C.WRIST_WAIT_S) or [], obj[:2],
-                             C.WRIST_MATCH_RADIUS)
+        model, _ = G.split_wrist_detections(self.io.wrist_detections(C.WRIST_WAIT_S) or [])
+        match = G.nearest_xy(model, obj[:2], C.WRIST_MATCH_RADIUS)
         if match is None:
             return None
         return match[3] > object_height + C.WRIST_LEFT_BEHIND_MARGIN
@@ -451,6 +470,7 @@ class StretchControl:
         Returns {"result": <code>, "attempts": n, "reach": dict | None, "message": str}.
         """
         self.last_pick = {}
+        self._target_width = object_width
         g = C.GRIPPER
         if object_width > g["max_open"]:
             msg = f"object width {object_width:.3f} m > gripper max {g['max_open']:.3f} m"
@@ -484,6 +504,7 @@ class StretchControl:
                 self._warn("pick: a joint limit was hit; the grasp may miss")
             if self.may_hold:
                 self._put_back_down(plan["arm_ext"], obj[2])
+            self._wrist_looked = self._wrist_found = False
 
             # Fully open: gripper_aperture isn't metres on the real robot, so opening "to the
             # object's width" left the fingers partway closed. They close until contact anyway.
@@ -505,6 +526,18 @@ class StretchControl:
                 top = floor_point_base[2] + object_height
                 self.lower_lift_until_contact(self._lift_for_grasp_z(top + C.PRE_GRASP_CLEARANCE))
                 obj = self.center_over_object(obj)
+                if self._wrist_looked and not self._wrist_found:
+                    # The camera was running and looked from high up and from close, and the
+                    # object wasn't under the gripper either time. Closing would grab empty floor
+                    # at a stale estimate: pick15's later attempts and pick12's second did, after
+                    # the can had been dropped or knocked away (2026-12-04). Back off instead; the
+                    # caller re-measures. (Refine failing alone doesn't mean it's gone: pick24's
+                    # refine failed and the wrist camera found the can and grabbed it.)
+                    msg = "the wrist camera never saw the object under the gripper: not closing"
+                    self._warn(f"pick: {msg}")
+                    self.carry_pose()
+                    return {"result": self.NOT_FOUND, "attempts": attempt, "reach": reach,
+                            "message": msg}
                 self.lower_lift_until_contact(self._lift_for_grasp_z(obj[2]))
 
             # Close, lift, squeeze again, then check once: a weak grasp slips while lifting.

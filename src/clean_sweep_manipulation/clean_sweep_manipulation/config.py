@@ -111,6 +111,16 @@ GRASP_FORWARD = float(os.environ.get("CLEAN_SWEEP_GRASP_FORWARD", "0"))
 # 3134: the fingertips landed on the can's far edge; 0.015 centered them (2026-12-04).
 GRASP_OUT = float(os.environ.get("CLEAN_SWEEP_GRASP_OUT", "0.015"))
 WRIST_LEFT_BEHIND_MARGIN = 0.05  # seen no taller than the object + this: still on the floor (m)
+# Depth blobs (anything raised off the floor, used when the model sees nothing up close) include
+# reflections and the fingers on this floor: one next to a held can read as "still on the floor"
+# (pick15, 2026-12-04). So the held check ignores them, and centering uses one only when no model
+# detection matches and it is no wider than this ratio of the target's width.
+# No lower bound: clear or shiny objects give partial depth. An empty clear bottle lying down (head
+# width 0.101) gave only a 3.3 cm blob, its label; a 0.5 lower bound threw it out and the pick
+# ended NOT_FOUND three times (2026-12-04 Snapple run). Flecks under ~1.5 cm are already dropped
+# by the detector.
+WRIST_BLOB_LABEL = "depth_blob"   # = clean_sweep_perception.pipeline.DEPTH_BLOB_LABEL
+WRIST_BLOB_SIZE_RATIO = (0.0, 2.0)
 GRASP_SETTLE_S = 0.5        # wait after closing/opening before checking (s)
 LIFT_CONTACT_EFFORT = 60.0  # contact threshold when lowering (effort_pct). Must be above the
                             # lift's holding effort (37 measured on the Stretch 3), or it
@@ -134,9 +144,12 @@ GRIPPER_BY_PLATFORM = {
         "min_holding_effort": 26.1,  # |effort|: about 18-20 closed on nothing, 34 on an object
         # ...but a rigid can stops the fingers well short (-0.068 vs -0.084 empty, 2026-12-04)
         # with little effort (6): that far short counts as holding on its own.
-        # 0.010 still called a held can "unconfirmed" once, and the retry reopened the gripper
-        # and put it back down. Empty reads up to -0.080 (0.004 short), a can 0.014-0.017.
-        "sure_holding_gap": 0.007,
+        # Cans read -0.066 to -0.070 (0.014-0.018 short). But pick12 read -0.075 (0.009 short)
+        # three times, holding the can once and empty twice (wrist frames, 2026-12-04), so that
+        # band proves nothing: 0.007 would have called the empty gripper a success. Below this
+        # gap the grasp is "unconfirmed", and a retry now puts a maybe-held object back down
+        # before opening (it used to drop it, which is why this was once lowered to 0.007).
+        "sure_holding_gap": 0.012,
     },
     "sim": {
         "open": 0.09,                # CALIBRATE (the sim passes this straight to MuJoCo)

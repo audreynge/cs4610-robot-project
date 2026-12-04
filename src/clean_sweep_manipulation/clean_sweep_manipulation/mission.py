@@ -116,7 +116,7 @@ class Mission:
                     raise RuntimeError(out["message"])
                 if out["result"] == self.robot.ERROR:
                     raise RuntimeError(f"Manipulation failed: {out['message']}")
-                if out["result"] != self.robot.GRASP_FAILED:
+                if out["result"] not in (self.robot.GRASP_FAILED, self.robot.NOT_FOUND):
                     return False
             if not holding:
                 return False

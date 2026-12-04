@@ -123,3 +123,13 @@ def test_fingers_stopped_well_short_count_as_holding_even_with_a_light_squeeze()
     assert not g.is_holding_object(-0.085, -0.084, None, finger_effort=-13.7, min_effort=26.1,
                                    sure_gap=0.010)   # closed on nothing
     assert not g.is_holding_object(-0.068, -0.084, None, finger_effort=-6.2, min_effort=26.1)
+
+
+def test_split_wrist_detections_keeps_model_hits_and_right_sized_blobs():
+    model = (0.0, -0.5, 0.0, 0.12)                      # old 4-tuple: a model detection
+    ok_blob = (0.0, -0.5, 0.0, 0.1, 0.07, True)
+    big_blob = (0.0, -0.5, 0.0, 0.1, 0.40, True)
+    tagged = (0.0, -0.5, 0.0, 0.1, 0.40, False)         # not a blob: no size filter
+    m, b = g.split_wrist_detections([model, ok_blob, big_blob, tagged], object_width=0.066)
+    assert m == [model, tagged] and b == [ok_blob]
+    assert g.split_wrist_detections([big_blob])[1] == [big_blob]   # width unknown: keep it

@@ -37,6 +37,7 @@ robot = StretchControl(io)
 | `SUCCESS` | Object held, arm retracted (out of the camera's view) | `litter/verify_pickup`, then deliver |
 | `GRASP_FAILED` | Both grasp checks indicate a miss after retries | `litter/set_state FAILED`, next object |
 | `GRASP_UNCERTAIN` | Grasp checks disagree or cannot confirm the pickup | Stop with the arm retracted and gripper closed for inspection |
+| `NOT_FOUND` | Top grasp: the wrist camera was running but never saw the object under the gripper, so it didn't close. Arm back in the carry pose, gripper empty | `litter/refine` and pick again; skip it if it keeps happening |
 | `NEEDS_REPOSITION` | Not beside the arm or out of reach; `result["reach"]["dx"]` = drive forward this much (m) | Navigation adjusts, then `refine` + pick again |
 | `TOO_LARGE` | Wider than the gripper opens (about 9 cm). No motion. | `set_state FAILED`, next object |
 | `ERROR` | e.g. no TF from the object's frame (is `map` running?); see `result["message"]` | Retry or skip |

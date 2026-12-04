@@ -192,9 +192,11 @@ def _run(robot):
             out = robot.pick_litter(litter, retries=0, align_base=align and not settled)
             out["attempts"] = attempt
             # Unconfirmed counts as a miss while tries are left: retrying beats asking.
-            if out["result"] not in (robot.GRASP_FAILED, robot.GRASP_UNCERTAIN) or attempt == tries:
+            if (out["result"] not in (robot.GRASP_FAILED, robot.GRASP_UNCERTAIN, robot.NOT_FOUND)
+                    or attempt == tries):
                 break
-            what = "missed" if out["result"] == robot.GRASP_FAILED else "wasn't confirmed"
+            what = {robot.GRASP_FAILED: "missed", robot.GRASP_UNCERTAIN: "wasn't confirmed",
+                    robot.NOT_FOUND: "didn't find it under the gripper"}[out["result"]]
             print(f"attempt {attempt}/{tries} {what}: re-measuring the object (it may have moved)")
         _record_pick(_param(node, "pick_log", "robot_logs/picks.jsonl"), robot, litter, far, refined,
                      out, _param(node, "note", ""))

@@ -52,6 +52,7 @@ PARAMETER_DEFAULTS = {
     "blob_max_height": BlobParams.max_height,  # m; taller than this is not litter (the gripper, a wall)
     "max_rate": 3.0,  # Hz; the litter doesn't move, so spare the CPU
     "save_frames_dir": "",  # if set: save the annotated image here about once a second (snapshots.py)
+    "save_depth": False,  # with save_frames_dir: also save the depth image (16-bit mm PNG; wrist camera)
 }
 
 
@@ -76,6 +77,7 @@ class LitterDetectorNode(Node):
         self._min_period = 1.0 / p["max_rate"]
         self._last_run = 0.0
         self._snapshots = SnapshotSaver(p["save_frames_dir"]) if p["save_frames_dir"] else None
+        self._save_depth = bool(p["save_depth"])
 
         self._tf_buffer = tf2_ros.Buffer()
         # Own thread: this node's executor is busy running the models, and the TF buffer
@@ -152,7 +154,8 @@ class LitterDetectorNode(Node):
             if watched:
                 self._debug_pub.publish(self._to_image_msg(annotated, color.header))
             if self._snapshots:
-                self._snapshots.maybe_save(annotated, stamp.nanoseconds / 1e9)
+                self._snapshots.maybe_save(annotated, stamp.nanoseconds / 1e9,
+                                           depth_m if self._save_depth else None)
 
     @staticmethod
     def _to_image_msg(bgr, header) -> Image:

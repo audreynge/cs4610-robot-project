@@ -643,12 +643,15 @@ def _pick15_fingers(io):
     io.move = move_with_real_fingers
 
 
+REAL_SURE_GAP = C.GRIPPER_BY_PLATFORM["real"]["sure_holding_gap"]
+
+
 @pytest.fixture
 def real_finger_numbers(monkeypatch):
     monkeypatch.setitem(C.GRIPPER, "empty_closed_finger", -0.084)
     monkeypatch.setitem(C.GRIPPER, "holding_tolerance", None)
     monkeypatch.setitem(C.GRIPPER, "min_holding_effort", 26.1)
-    monkeypatch.setitem(C.GRIPPER, "sure_holding_gap", 0.007)
+    monkeypatch.setitem(C.GRIPPER, "sure_holding_gap", REAL_SURE_GAP)   # what the robot runs
 
 
 def test_fingers_on_a_can_beat_a_wrist_camera_that_says_it_is_on_the_floor(real_finger_numbers):
@@ -727,3 +730,106 @@ def test_a_confirmed_release_clears_may_hold():
         robot.may_hold = True
         assert getattr(robot, drop)() is True
         assert not robot.may_hold, drop
+
+
+# ---- Phase 2: wrist depth blobs (x, y, z, height, width, is_blob) --------------------------
+
+def _wrist_robot(seen):
+    io = FakeIO()
+    io.j["wrist_extension"] = 0.3
+    io.wrist_detections = lambda timeout: list(seen(io) if callable(seen) else seen)
+    return io, StretchControl(io, grasp_mode="top")
+
+
+def test_held_check_ignores_a_depth_blob_beside_the_can():
+    """Regression (pick15): a 6 cm blob next to the held can read as "still on the floor"."""
+    aim = (0.0, -0.55, CAN_GRASP_Z)
+    blob = (0.02, -0.56, 0.03, 0.06, 0.06, True)
+    _, robot = _wrist_robot([blob])
+    assert robot.wrist_sees_it_held(aim, CAN_H) is None          # can't tell: fingers decide
+    model = (0.02, -0.56, 0.03, 0.06, 0.06, False)
+    _, robot = _wrist_robot([model])
+    assert robot.wrist_sees_it_held(aim, CAN_H) is False         # the model still can say so
+
+
+def test_centering_prefers_a_model_detection_over_a_nearer_blob():
+    def seen(io):
+        g = io.grasp_center()
+        return [(g[0] + 0.01, g[1], g[2], 0.06, 0.06, True),     # blob 1 cm off
+                (g[0] + 0.04, g[1], g[2], 0.12, 0.066, False)]   # model 4 cm off
+    io, robot = _wrist_robot(seen)
+    robot._target_width = CAN_W
+    start = io.grasp_center()
+    robot._center_once(start)
+    assert robot.last_pick["wrist_source"] == "model"
+    assert io.moves("translate_mobile_base")[-1] == pytest.approx(0.04, abs=0.002)
+
+
+def test_centering_uses_a_right_sized_blob_but_not_a_floor_sized_one():
+    for width, used in ((0.06, True), (0.30, False)):
+        def seen(io, width=width):
+            g = io.grasp_center()
+            return [(g[0] + 0.03, g[1], g[2], 0.10, width, True)]
+        io, robot = _wrist_robot(seen)
+        robot._target_width = CAN_W
+        _, moved = robot._center_once(io.grasp_center())
+        assert moved is used, width
+        assert robot.last_pick["wrist_source"] == ("depth blob" if used else None)
+
+
+
+def test_centering_uses_a_partial_blob_of_a_clear_bottle():
+    """Snapple run (2026-12-04): the head saw a bottle 0.101 wide; up close the wrist got only the
+    label as depth, a 3.3 cm blob 4.2 cm from the aim. It was thrown out as too small and the pick
+    ended NOT_FOUND. It must be used."""
+    def seen(io):
+        g = io.grasp_center()
+        return [(g[0] + 0.042, g[1], g[2], 0.03, 0.033, True)]
+    io, robot = _wrist_robot(seen)
+    robot._target_width = 0.101
+    _, moved = robot._center_once(io.grasp_center())
+    assert moved and robot.last_pick["wrist_source"] == "depth blob"
+
+def test_pick12_reading_is_not_proof_of_holding(real_finger_numbers):
+    """pick12 read -0.075 three times: holding the can once, empty twice (wrist frames). It must
+    not count as a sure hold, or an empty gripper is a success. Cans read -0.066 to -0.070."""
+    robot = StretchControl(FakeIO())
+    for finger, sure in ((-0.075, False), (-0.070, True), (-0.066, True), (-0.084, False)):
+        robot.io.j["joint_gripper_finger_left"] = finger
+        assert robot.fingers_blocked() is sure, finger
+
+
+# ---- Phase 3: don't close where the wrist camera found nothing -----------------------------
+
+def test_wrist_camera_seeing_nothing_under_the_gripper_means_no_grab():
+    """pick15 attempts 2-3, pick12 attempt 2: the can was gone; the robot closed on floor."""
+    io = FakeIO(obj_base=None, wrist_camera=True)      # camera running, nothing there
+    robot = StretchControl(io, grasp_mode="top")
+    out = robot.pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=2)
+    assert out["result"] == StretchControl.NOT_FOUND, out
+    assert out["attempts"] == 1                        # the caller re-measures; no blind retries
+    lowered = [c[1][C.LIFT] - GRASP_Z_DROP for c in io.calls if c[0] == "move" and c[2]]
+    assert lowered == pytest.approx([CAN_H + C.PRE_GRASP_CLEARANCE])   # never went down to grab
+    assert io.j[C.ARM] == C.ARM_LIMITS[0] and io.j[C.LIFT] == C.SAFE_LIFT   # backed off
+    assert not robot.may_hold
+
+
+def test_found_only_on_the_close_up_look_still_grabs():
+    """pick24: nothing matched from high up, the close-up look found the can, and it was held."""
+    io = FakeIO(obj_base=CAN_GRASP, wrist_camera=True)
+    real = io.wrist_detections
+    looks = []
+
+    def only_close_up(timeout):
+        looks.append(io.j[C.LIFT])
+        return [] if io.j[C.LIFT] >= C.SAFE_LIFT else real(timeout)
+    io.wrist_detections = only_close_up
+    out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert out["result"] == StretchControl.SUCCESS, out
+    assert any(lift >= C.SAFE_LIFT for lift in looks)  # it did look from high up first
+
+
+def test_without_the_wrist_camera_it_still_grabs_at_the_estimate():
+    io = FakeIO(obj_base=CAN_GRASP, wrist_camera=False)   # no images at all: can't tell
+    out = StretchControl(io, grasp_mode="top").pick_object_at(CAN_FLOOR, CAN_W, CAN_H, retries=0)
+    assert out["result"] == StretchControl.SUCCESS, out

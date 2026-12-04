@@ -132,6 +132,23 @@ def nearest_xy(points, xy, radius):
     return best if best is not None and math.dist(best[:2], xy) <= radius else None
 
 
+def split_wrist_detections(seen, object_width=None, size_ratio=(0.5, 2.0)):
+    """(model detections, depth blobs that could be the target) from wrist detections.
+
+    A detection is (x, y, z, height[, width, is_blob]); one without the last two counts as a
+    model detection. A blob whose width isn't within size_ratio of object_width can't be the
+    target (a floor-sized box, a fleck); with no object_width every blob passes.
+    """
+    model, blobs = [], []
+    for d in seen:
+        if len(d) > 5 and d[5]:
+            if object_width is None or size_ratio[0] * object_width <= d[4] <= size_ratio[1] * object_width:
+                blobs.append(d)
+        else:
+            model.append(d)
+    return model, blobs
+
+
 def fingers_stopped_short(finger_pos_after_close, empty_closed_pos, sure_gap):
     """True if closing stopped at least sure_gap short of where it stops on nothing: something
     rigid is between the fingers. Only meaningful right after a close. sure_gap=None: off."""

@@ -22,13 +22,21 @@ class SnapshotSaver:
         self._last = None
         os.makedirs(directory, exist_ok=True)
 
-    def maybe_save(self, image_bgr: np.ndarray, stamp: float) -> str | None:
-        """Write the image if `period` s have passed since the last one; returns its path."""
+    def maybe_save(self, image_bgr: np.ndarray, stamp: float,
+                   depth_m: np.ndarray | None = None) -> str | None:
+        """Write the image if `period` s have passed since the last one; returns its path.
+
+        With `depth_m` (meters, 0 = no data), also writes `<stamp>.depth.png`: 16-bit
+        millimeters, lossless, so the depth-blob filter can be tuned from a recorded run.
+        """
         if self._last is not None and stamp - self._last < self._period:
             return None
         self._last = stamp
         path = os.path.join(self._dir, f"{stamp:.1f}.jpg")
         cv2.imwrite(path, image_bgr, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        if depth_m is not None:
+            mm = np.clip(np.nan_to_num(depth_m) * 1000.0, 0, 65535).astype(np.uint16)
+            cv2.imwrite(os.path.join(self._dir, f"{stamp:.1f}.depth.png"), mm)
         self._prune()
         return path
 
@@ -37,3 +45,6 @@ class SnapshotSaver:
                        key=lambda n: float(n[:-4]))
         for name in names[:-self._keep]:
             os.remove(os.path.join(self._dir, name))
+            depth = os.path.join(self._dir, name[:-4] + ".depth.png")
+            if os.path.exists(depth):
+                os.remove(depth)

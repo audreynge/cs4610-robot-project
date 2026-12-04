@@ -77,8 +77,9 @@ class RosStretchIO:
             self._wrist = msg
 
     def wrist_detections(self, timeout):
-        """[(x, y, z, height)] in base_link seen by the wrist camera in an image taken after
-        this call, or None if none arrives within timeout (wrist detector not running).
+        """[(x, y, z, height, width, is_blob)] in base_link seen by the wrist camera in an image
+        taken after this call, or None if none arrives within timeout (wrist detector not running).
+        is_blob: a depth blob (no model detection), see config.WRIST_BLOB_LABEL.
 
         Depth-measured detections only: the floor-plane fallback assumes the object is on the
         floor, which is wrong for one held right in front of the camera.
@@ -97,7 +98,8 @@ class RosStretchIO:
                 if no_depth:
                     self.log("info", f"wrist camera: ignoring {no_depth} detection(s) "
                                      f"without valid depth")
-                return [(o.position.point.x, o.position.point.y, o.position.point.z, o.height)
+                return [(o.position.point.x, o.position.point.y, o.position.point.z, o.height,
+                         o.width, o.label == C.WRIST_BLOB_LABEL)
                         for o in msg.objects if o.depth_valid]
             time.sleep(0.05)
         return None

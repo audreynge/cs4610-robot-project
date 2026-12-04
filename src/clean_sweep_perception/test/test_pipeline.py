@@ -6,7 +6,7 @@ import pytest
 from clean_sweep_perception.depth_blobs import BlobParams
 from clean_sweep_perception.geometry import Box, LocalizerParams, Transform
 from clean_sweep_perception.image_rotation import rotate_upright
-from clean_sweep_perception.pipeline import LitterPerception
+from clean_sweep_perception.pipeline import DEPTH_BLOB_LABEL, LitterPerception
 from synthetic_scene import CAMERA, HEIGHT, WIDTH, can_at, head_camera, project_box, render_depth
 
 
@@ -152,7 +152,7 @@ def test_depth_blob_fallback_finds_an_object_the_model_missed():
         color, depth, CAMERA, pose)
 
     [(detection, loc)] = result.accepted
-    assert detection.label is None
+    assert detection.label == DEPTH_BLOB_LABEL   # so manipulation can tell it from the model
     np.testing.assert_allclose(loc.position[:2], [1.1, 0.1], atol=0.03)
 
 

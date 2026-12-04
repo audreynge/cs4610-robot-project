@@ -20,6 +20,10 @@ from clean_sweep_perception.image_rotation import box_to_raw, rotate_upright
 
 
 BLOB_CONFIDENCE = 0.5  # reported for a depth blob, which has no model score
+# Label of a depth blob, so consumers can tell it from a model detection: on a shiny floor
+# blobs include reflections and the fingers, and one next to a held can read as "still on the
+# floor" (pick15, 2026-12-04). Manipulation matches it (config.WRIST_BLOB_LABEL).
+DEPTH_BLOB_LABEL = "depth_blob"
 
 
 class Detector(Protocol):
@@ -71,7 +75,7 @@ class LitterPerception:
         found = self.detect_and_label(upright)
         if not found and self._blob_params is not None:
             blobs = find_blobs(depth_m, camera, camera_to_base, self._blob_params)
-            found = [(box, BLOB_CONFIDENCE, None, 0.0) for box in blobs]
+            found = [(box, BLOB_CONFIDENCE, DEPTH_BLOB_LABEL, 0.0) for box in blobs]
         for box, confidence, label, label_confidence in found:
             detection = Detection(box, box_to_raw(box, self._rotation, color_bgr.shape),
                                   confidence, label, label_confidence)
