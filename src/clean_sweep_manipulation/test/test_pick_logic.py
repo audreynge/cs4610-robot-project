@@ -492,3 +492,27 @@ def test_tray_drop_reports_an_object_that_did_not_fall_out():
         return r
     io.move = move
     assert robot.drop_in_tray() is False
+
+
+def test_travel_pose_straightens_a_turned_in_wrist_before_retracting():
+    """Regression (robot): a wrist left turned in over the tray hit the base on retract."""
+    io = FakeIO()
+    io.j.update({"joint_lift": 0.3, "wrist_extension": 0.1, C.WRIST_YAW: 3.0})
+    assert StretchControl(io).travel_pose()
+    names = [next(iter(c[1])) for c in io.calls if c[0] == "move"]
+    assert names.index("joint_lift") < names.index(C.WRIST_YAW) < names.index("wrist_extension")
+
+
+def test_tray_drop_straightens_the_wrist_even_when_opening_fails():
+    io = FakeIO()
+    io.held = True
+    move = io.move
+
+    def refuse_open(pose, efforts=None):
+        if pose.get(C.GRIPPER_CMD, -1) > 0:
+            return False
+        return move(pose, efforts)
+    io.move = refuse_open
+    assert StretchControl(io).drop_in_tray(yaw=3.0) is False
+    assert io.j[C.WRIST_YAW] == C.WRIST_GRASP_POSE[C.WRIST_YAW]
+    assert io.j["joint_lift"] == C.SAFE_LIFT

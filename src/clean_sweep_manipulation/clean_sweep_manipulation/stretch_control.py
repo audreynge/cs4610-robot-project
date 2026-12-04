@@ -164,9 +164,15 @@ class StretchControl:
         return self.io.stow()
 
     def travel_pose(self):
-        """Arm in, lift at a safe height, wrist in grasp pose: before driving or reaching."""
-        return (self.retract_arm() and self.set_lift(C.SAFE_LIFT)
-                and self.wrist_grasp_pose())
+        """Arm in, lift at a safe height, wrist in grasp pose: before driving or reaching.
+
+        Up and wrist straight first, arm in last: a run that ended with the wrist turned
+        in over the tray (2026-12-04) hit the base when the next run retracted first.
+        """
+        if self.lift_height() < C.SAFE_LIFT and not self.set_lift(C.SAFE_LIFT):
+            return False
+        return (self.wrist_grasp_pose() and self.retract_arm()
+                and self.set_lift(C.SAFE_LIFT))
 
     # ------------------------------------------------------- grasp check
     def is_holding(self):
@@ -497,6 +503,8 @@ class StretchControl:
         Arm fully in, wrist turned toward the mast while still high (nothing to hit up
         there), then lower until the object touches the tray or `lift` is reached, open,
         and go back up. No "still holding?" check before opening: the pick confirmed it.
+        Whatever happens, it ends up high with the wrist straight again, so the next
+        move doesn't drag a turned-in wrist into the base.
         Returns True if the gripper is empty afterward.
         """
         yaw = C.TRAY_DROP_YAW if yaw is None else yaw
@@ -505,20 +513,22 @@ class StretchControl:
             return False
         if self.lift_height() < C.SAFE_LIFT and not self.set_lift(C.SAFE_LIFT):
             return False
-        if not self.io.move({C.WRIST_YAW: yaw}):
-            return False
-        self.lower_lift_until_contact(lift)   # stopping on the tray is expected
-        if not self.open_gripper():
-            return False
-        self.io.sleep(C.GRASP_SETTLE_S)
-        if not (self.set_lift(C.SAFE_LIFT) and self.wrist_grasp_pose() and self.close_gripper()):
+        try:
+            if not self.io.move({C.WRIST_YAW: yaw}):
+                return False
+            self.lower_lift_until_contact(lift)   # stopping on the tray is expected
+            if not self.open_gripper():
+                return False
+            self.io.sleep(C.GRASP_SETTLE_S)
+        finally:
+            restored = self.set_lift(C.SAFE_LIFT) and self.wrist_grasp_pose()
+        if not (restored and self.close_gripper()):
             return False
         self.io.sleep(C.GRASP_SETTLE_S)
         released = not self.is_holding()
         if not released:
             self._warn("tray drop: object still in the gripper (did not fall out)")
         return released
-
 
 def _clamp(v, limits):
     return min(max(v, limits[0]), limits[1])
