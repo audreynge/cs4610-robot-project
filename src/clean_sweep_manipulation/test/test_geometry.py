@@ -91,6 +91,12 @@ def test_check_reach():
     assert not wrong_side["ok"] and "wrong side" in wrong_side["reason"]
 
 
+def test_grasp_width():
+    assert close(g.grasp_width(0.20, 0.07, "top"), 0.07)    # lying can: fingers close across it
+    assert close(g.grasp_width(0.07, 0.20, "top"), 0.07)    # standing can
+    assert close(g.grasp_width(0.20, 0.07, "side"), 0.20)   # side grasp closes across the width
+
+
 def test_grasp_height():
     assert close(g.grasp_height(0.0, 0.12), 0.06)          # halfway up a can
     assert close(g.grasp_height(0.0, 0.01), 0.015)         # flat paper: min height

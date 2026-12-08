@@ -224,6 +224,15 @@ def test_too_large_skips_without_moving():
     assert not [c for c in io.calls if c[0] == "move"]
 
 
+def test_lying_can_fits_a_top_grasp_but_not_a_side_grasp():
+    # 23 oz Arizona can lying down: perception's width is its length, its height the diameter
+    lying = dict(object_width=0.20, object_height=0.07, retries=0)
+    assert StretchControl(FakeIO(), grasp_mode="side").pick_object_at(
+        CAN_FLOOR, **lying)["result"] == StretchControl.TOO_LARGE
+    assert StretchControl(FakeIO(), grasp_mode="top").pick_object_at(
+        CAN_FLOOR, **lying)["result"] != StretchControl.TOO_LARGE
+
+
 def test_not_beside_arm_asks_navigation_to_reposition():
     io = FakeIO()
     out = StretchControl(io).pick_object_at((0.20, -0.55, 0.0), CAN_W, CAN_H)

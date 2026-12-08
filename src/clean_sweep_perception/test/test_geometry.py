@@ -82,6 +82,9 @@ def test_rejection_reasons():
     assert rejection_reason(loc(0.07, 0.12), "can") is None
     assert rejection_reason(loc(0.07, 0.12), None) is None
     assert "too big" in rejection_reason(loc(0.40, 0.12), "can")
+    # 23 oz Arizona can lying down: width is its length (~0.20 m), height its diameter
+    assert rejection_reason(loc(0.20, 0.07), "can") is None
+    assert rejection_reason(loc(0.20, 0.07), "bottle") is None
     assert "too small" in rejection_reason(loc(0.01, 0.01), "paper")
 
 

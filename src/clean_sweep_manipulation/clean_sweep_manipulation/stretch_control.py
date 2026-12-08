@@ -490,8 +490,9 @@ class StretchControl:
         self.last_pick = {}
         self._target_width = object_width
         g = C.GRIPPER
-        if object_width > g["max_open"]:
-            msg = f"object width {object_width:.3f} m > gripper max {g['max_open']:.3f} m"
+        width = G.grasp_width(object_width, object_height, self.grasp_mode)
+        if width > g["max_open"]:
+            msg = f"object width {width:.3f} m > gripper max {g['max_open']:.3f} m"
             self._warn(f"pick: {msg}, skipping")
             return {"result": self.TOO_LARGE, "attempts": 0, "reach": None, "message": msg}
 

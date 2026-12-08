@@ -11,7 +11,7 @@ import rclpy
 
 from clean_sweep_manipulation import config as C
 from clean_sweep_manipulation.demo_pick import _param
-from clean_sweep_manipulation.geometry import transform_point
+from clean_sweep_manipulation.geometry import grasp_width, transform_point
 from clean_sweep_manipulation.navigation import Navigator, approach_pose
 from clean_sweep_manipulation.robot_io import _wait, make_robot
 
@@ -83,7 +83,9 @@ class Mission:
             if (obj.state != LitterObject.STATE_CONFIRMED
                     or obj.position.header.frame_id not in ("map", "odom")
                     or not all(math.isfinite(v) for v in (p.x, p.y, p.z, obj.width, obj.height))
-                    or not 0 < obj.width <= C.GRIPPER["max_open"] or obj.height <= 0):
+                    or obj.width <= 0 or obj.height <= 0
+                    or grasp_width(obj.width, obj.height, self.robot.grasp_mode)
+                    > C.GRIPPER["max_open"]):
                 continue
             frame = obj.position.header.frame_id
             point = (p.x, p.y, p.z)

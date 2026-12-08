@@ -223,3 +223,13 @@ def grasp_height(floor_z, object_height, fraction=0.5, min_height=0.015, offset=
     `fraction` of the way up the object, never closer to the floor than min_height.
     """
     return floor_z + max(object_height * fraction, min_height) + offset
+
+
+def grasp_width(width, height, grasp_mode):
+    """How far the fingers must open around the object.
+
+    Perception's width is the object's longest side on the floor. A side grasp closes across it;
+    a top grasp closes across the short side, which for a lying can or bottle is its diameter,
+    i.e. its height.
+    """
+    return min(width, height) if grasp_mode == "top" else width

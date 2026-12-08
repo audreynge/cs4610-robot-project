@@ -5,9 +5,11 @@ from __future__ import annotations
 from clean_sweep_perception.geometry import Localization
 
 # Generous upper bounds (width, height) in meters for each class.
+# Width is the longest side on the floor, so a lying can or bottle measures its length: a 23 oz
+# Arizona can lying down reads about 0.20 m (0.15 rejected it).
 SIZE_LIMITS = {
-    "bottle": (0.15, 0.40),
-    "can": (0.15, 0.25),
+    "bottle": (0.25, 0.40),
+    "can": (0.25, 0.25),
     "cup": (0.15, 0.25),
     "paper": (0.40, 0.25),
     "other": (0.40, 0.35),
